@@ -1581,9 +1581,10 @@ function vmPickUnit(i, saga = null) {
     document.getElementById('vm-comps-box').hidden = true;
   }
   vmSaga(u.fastnum, saga);
-  // Eigin slóð á eignina (deilanleg); titill vafraflipa fylgir
+  // Eigin slóð á eignina (deilanleg); titill vafraflipa fylgir (með póstnr. og fastanúmeri svo íbúðir í sama húsi fái einstakan titil)
   if (location.pathname !== '/eign/' + u.fastnum) history.replaceState(null, '', '/eign/' + u.fastnum);
-  document.title = `${VM.addr.h} – Fasteignavaktin`;
+  document.title = `${VM.addr.h}, ${VM.addr.p} (F${u.fastnum}) – Fasteignavaktin`;
+  document.querySelector('meta[property="og:title"]').content = document.title;
   kSetCanonical('/eign/' + u.fastnum);
 }
 
@@ -1593,7 +1594,7 @@ async function vmOpenFastnum(fastnum) {
   box.innerHTML = '<p class="vm-help">Sæki eign…</p>';
   const { data } = await API.rpc('saga_eignar', { p_fastnum: fastnum });
   const e = data?.eign;
-  if (!e) { box.innerHTML = '<p class="vm-help">Eignin fannst ekki. Leitaðu eftir heimilisfangi.</p>'; return; }
+  if (!e) { kSetRobots(true); box.innerHTML = '<p class="vm-help">Eignin fannst ekki. Leitaðu eftir heimilisfangi.</p>'; return; }
   vmSetMode('addr');
   document.getElementById('vm-q').value = e.heimilisfang;
   VM.addr = { h: e.heimilisfang, p: e.postnr };
@@ -1645,7 +1646,7 @@ const vmFold = r => r >= 1.95 ? `${String(Math.round(r * 10) / 10).replace('.', 
 async function vmSaga(fastnum, data = null) {
   const box = document.getElementById('vm-saga-box');
   const seq = VM.sseq = (VM.sseq || 0) + 1;
-  await kVnvTilbuin;                                            // raunhækkunin í textanum notar VNV
+  await kVnvTilbuin.catch(() => {});                            // raunhækkunin í textanum notar VNV
   if (!data) ({ data } = await API.rpc('saga_eignar', { p_fastnum: fastnum }));
   if (seq !== VM.sseq) return;                                  // önnur eign valin á meðan
   if (!data?.eign) { box.hidden = true; return; }
@@ -1887,7 +1888,7 @@ async function kgOpen(postnr, gata) {
   document.querySelectorAll('#kg-kpis .k-kv').forEach(el => { el.textContent = '—'; });
   const { data: d } = await API.rpc('gata_yfirlit', { p_postnr: postnr, p_gata: gata });
   if (seq !== kgSeq) return;
-  if (!d || !d.n) { $('kg-graf').innerHTML = `<p class="k-sub">Engar sölur fundust í ${vmEsc(gata)}, ${postnr}.</p>`; return; }
+  if (!d || !d.n) { kSetRobots(true); $('kg-graf').innerHTML = `<p class="k-sub">Engar sölur fundust í ${vmEsc(gata)}, ${postnr}.</p>`; return; }
   document.title = `${d.gata}, ${postnr} – Fasteignavaktin`;
   kSetCanonical(kGataSlod(postnr, d.gata));
   $('kg-h1').textContent = d.gata;
@@ -1993,9 +1994,26 @@ function showView(view, { push = true } = {}) {
   });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + dom));
 
-  document.title = VIEW_TITLE[view] ? `${VIEW_TITLE[view]} – Fasteignavaktin` : 'Fasteignavaktin – fasteignaverð í tölum';
-  kSetLysing(VIEW_LYSING[view] || null);
-  if (view !== 'gata' && !(view === 'verdmat' && /^\/eign\//.test(location.pathname))) kSetCanonical(viewSlod(view));
+  kSetRobots(false);
+  const gataM = view === 'gata' ? location.pathname.match(/^\/gata\/(\d{3})\/(.+?)\/?$/) : null;
+  const eignM = view === 'verdmat' ? location.pathname.match(/^\/eign\/F?(\d{7})\/?$/) : null;
+  let gataNafn = null;
+  if (gataM) {
+    gataNafn = gataM[2]; try { gataNafn = decodeURIComponent(gataNafn); } catch {}
+    const pnr = parseInt(gataM[1], 10);
+    document.title = `${gataNafn}, ${pnr} – Fasteignavaktin`;
+    kSetLysing(`Fasteignaverð í ${gataNafn}, póstnúmer ${pnr}: þinglýstar sölur, fermetraverð og eignir á sölu í götunni.`);
+    kSetCanonical(kGataSlod(pnr, gataNafn));
+  } else if (eignM) {
+    const u = eignM[1] === VM.units[VM.unit]?.fastnum ? VM.units[VM.unit] : null;
+    document.title = u && VM.addr ? `${VM.addr.h}, ${VM.addr.p} (F${u.fastnum}) – Fasteignavaktin` : `Eign F${eignM[1]} – Fasteignavaktin`;
+    kSetLysing(`Sölusaga og verðmat fasteignar F${eignM[1]}: þinglýstar sölur, fermetraverð borið saman við hverfið og fasteignamat.`);
+    kSetCanonical('/eign/' + eignM[1]);
+  } else {
+    document.title = VIEW_TITLE[view] ? `${VIEW_TITLE[view]} – Fasteignavaktin` : 'Fasteignavaktin – fasteignaverð í tölum';
+    kSetLysing(VIEW_LYSING[view] || null);
+    kSetCanonical(viewSlod(view));
+  }
 
   const subEl = document.getElementById('header-sub');
   if (subEl) subEl.textContent = SUB_TEXTS[view] || '';
@@ -2004,15 +2022,13 @@ function showView(view, { push = true } = {}) {
   if (view === 'yfirlit') initYfirlit();
   else if (view === 'hiti') initHiti();
   else if (view === 'gata') {
-    const m = location.pathname.match(/^\/gata\/(\d{3})\/(.+?)\/?$/);
-    if (m) kgOpen(parseInt(m[1], 10), decodeURIComponent(m[2]));
+    if (gataM) kgOpen(parseInt(gataM[1], 10), gataNafn);
     window.scrollTo({ top: 0 });
   }
   else if (view === 'verdmat') {
     initVerdmat();
-    const m = location.pathname.match(/^\/eign\/F?(\d{7})\/?$/);
-    if (m && m[1] !== VM.units[VM.unit]?.fastnum) vmOpenFastnum(m[1]);
-    else if (m) vmEignHaus(VM.units[VM.unit]);
+    if (eignM && eignM[1] !== VM.units[VM.unit]?.fastnum) vmOpenFastnum(eignM[1]);
+    else if (eignM) vmEignHaus(VM.units[VM.unit]);
     else vmEignHaus(null);
   }
   else if (dom === 'sumar') initSumar(view);
@@ -2056,6 +2072,13 @@ function kSetCanonical(slod) {
   if (!o) { o = document.createElement('meta'); o.setAttribute('property', 'og:url'); h.appendChild(o); }
   c.href = url;
   o.content = url;
+}
+function kSetRobots(noindex) {
+  let m = document.head.querySelector('meta[name="robots"]');
+  if (noindex) {
+    if (!m) { m = document.createElement('meta'); m.name = 'robots'; document.head.appendChild(m); }
+    m.content = 'noindex';
+  } else if (m) m.remove();
 }
 
 // Innri tenglar (/eign/…, /gata/…, flipar) opnast án þess að endurhlaða síðuna
