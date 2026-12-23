@@ -90,7 +90,7 @@
     <section class="k-cols" aria-label="Meira" style="margin-top:52px;grid-template-columns:1fr">
       <a href="/markadshiti" data-goto="hiti" class="k-col">
         <span class="k-col-t">Markaðshiti</span>
-        <span class="k-col-p">Hve auðvelt er að selja? Hlutfall sem selst yfir ásettu verði, afsláttur og dagar á sölu, borið saman við fyrra ár.</span>
+        <span class="k-col-p">Hve auðvelt er að selja? Hlutfall sem selst á eða yfir ásettu verði, afsláttur og dagar á sölu, borið saman við fyrra ár.</span>
       </a>
     </section>
 
@@ -108,8 +108,8 @@
     </div>
     <div class="k-titlerow">
       <div>
-        <h1 class="k-h1" id="ks-h1" style="margin-bottom:8px">Skorradalur</h1>
-        <p class="k-lead" id="ks-sub">Sumarhús í póstnúmeri 311, við Skorradalsvatn og í stærsta skógi landsins.</p>
+        <h1 class="k-h1" id="ks-h1" style="margin-bottom:8px">Skorradalur og nágrenni</h1>
+        <p class="k-lead" id="ks-sub">Sumarhús í póstnúmeri 311: Skorradalur og sveitirnar í kring, meðal annars Munaðarnes, Svignaskarð og Hreðavatn.</p>
       </div>
     </div>
 
@@ -126,10 +126,11 @@
         <h2 id="ks-throun-h" class="k-h2">Verðþróun</h2>
         <div class="k-seg" role="group" aria-label="Verðlag">
           <button type="button" data-sverdlag="nom" aria-pressed="true">Krónur hvers árs</button>
-          <button type="button" data-sverdlag="real" aria-pressed="false">Á verðlagi 2024</button>
+          <button type="button" data-sverdlag="real" aria-pressed="false">Á verðlagi 2026</button>
         </div>
       </div>
       <p class="k-now" id="ks-now"></p>
+      <p class="k-figp" id="ks-skipt" style="max-width:700px" hidden></p>
       <figure style="margin:0">
         <div class="k-chart k-tall" id="ks-fjall"><div class="ldw"><div class="ldr"></div>Sæki gögn…</div></div>
       </figure>
@@ -187,7 +188,7 @@
       <button type="button" class="k-more k-more-s" id="ks-ls-more" hidden></button>
     </section>
 
-    <footer class="k-foot">Fermetraverð í þúsundum króna, óleiðrétt fyrir verðbólgu nema annað sé tekið fram.</footer>
+    <footer class="k-foot">Fermetraverð í þúsundum króna, óleiðrétt fyrir verðbólgu nema annað sé tekið fram. Skekkjumörk (95%) sýna hve mikið breyting milli ára getur ráðist af því hvaða hús seldust.</footer>
   </div><!-- /view-sumar -->
 
 
@@ -267,7 +268,7 @@
         <h2 id="kh-throun-h" class="k-h2">Verðþróun</h2>
         <div class="k-seg" role="group" aria-label="Verðlag">
           <button type="button" data-verdlag="nom" aria-pressed="true">Krónur hvers árs</button>
-          <button type="button" data-verdlag="real" aria-pressed="false">Á verðlagi 2024</button>
+          <button type="button" data-verdlag="real" aria-pressed="false">Á verðlagi 2026</button>
         </div>
       </div>
       <p class="k-now" id="kh-now"></p>
@@ -396,7 +397,7 @@
     <section aria-labelledby="mh-defs-title" style="margin-top:52px">
       <h2 class="k-h2 k-rule" id="mh-defs-title">Skýringar</h2>
       <dl class="k-defs">
-        <div><dt>Seldust yfir ásettu verði</dt><dd>Hlutfall seldra eigna þar sem söluverð var hærra en síðasta ásetta verð. Hátt hlutfall bendir til samkeppni milli kaupenda.</dd></div>
+        <div><dt>Seldust á eða yfir ásettu verði</dt><dd>Hlutfall seldra eigna þar sem söluverð var jafnt síðasta ásetta verði eða hærra. Hátt hlutfall bendir til samkeppni milli kaupenda.</dd></div>
         <div><dt>Söluverð sem hlutfall af ásettu</dt><dd>Miðgildi söluverðs deilt með síðasta ásetta verði. 98% þýðir að eign á 60 m.kr. seldist að jafnaði á um 58,8 m.kr.</dd></div>
         <div><dt>Dagar á sölu</dt><dd>Miðgildi daga frá því eign var fyrst auglýst þar til hún seldist. Helmingur seldist hraðar, helmingur hægar.</dd></div>
         <div><dt>Lækkuðu ásett verð</dt><dd>Hlutfall seldra eigna þar sem seljandi lækkaði ásett verð að minnsta kosti einu sinni áður en eignin seldist.</dd></div>
@@ -538,6 +539,6 @@
 </main>
 
 <script src="/api.js?v=11"></script>
-<script src="/app.js?v=112"></script>
+<script src="/app.js?v=113"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 
 // VNV ársmeðaltöl (grunnur maí 1988=100). Þessar tölur eru varaleið; vnv_ar í gagnagrunninum tekur við þeim
 const VNV = {2006:259.9,2007:273.1,2008:307.7,2009:344.6,2010:363.2,2011:377.7,2012:397.3,2013:412.7,2014:421.1,2015:428.0,2016:435.3,2017:443.0,2018:454.8,2019:468.6,2020:481.9,2021:503.3,2022:545.1,2023:592.8,2024:627.5,2025:653.1,2026:686.5};
-const VNV_BASE = 2024;
+const VNV_BASE = 2026;   // „Á verðlagi …“ í grafi, hnöppum og texta; hækka þegar nýtt ár er komið í vnv_ar
 // n8n-flæðið „Vísitala neysluverðs – mánaðarleg uppfærsla“ heldur vnv_ar réttri
 const kVnvTilbuin = API.query('vnv_ar', { select: 'ar,vnv', limit: 200 }).then(({ data }) => {
   (data || []).forEach(r => { VNV[r.ar] = Number(r.vnv); });
@@ -54,8 +54,10 @@ function getMatInfo(rows, addr, sqm) {
 // hverfi: litlu gröfin í „Hverfin“ – aðeins handvalin fyrir Skorradal enn sem komið er.
 const SUMAR = {
   sumar: {
-    nafn: 'Skorradalur', postnr: 311, stadur: 'í Skorradal', i_txt: '311 Skorradal',
-    lead: 'Sumarhús í póstnúmeri 311, við Skorradalsvatn og í stærsta skógi landsins.',
+    nafn: 'Skorradalur og nágrenni', postnr: 311, stadur: 'í Skorradal og nágrenni', i_txt: '311 Skorradal og nágr.',
+    lead: 'Sumarhús í póstnúmeri 311: Skorradalur og sveitirnar í kring, meðal annars Munaðarnes, Svignaskarð og Hreðavatn.',
+    // Póstnúmerið nær langt út fyrir dalinn og verðið við vatnið er mun hærra – því er það sýnt sér (ksSkipting)
+    kjarni: { gotur: ['Fitjahlíð', 'Dagverðarnes', 'Vatnsendahlíð', 'Indriðastað'], txt: 'Við Skorradalsvatn (Fitjahlíð, Dagverðarnes, Vatnsendahlíð og Indriðastaðir)' },
     hverfi: ['Fitjahlíð', 'Dagverðarnes', 'Vatnsendahlíð'],
     col: { c: '#00897b', tx: '#00695E', fill: '#E4F2EF', fill2: '#9FD0C8' }
   },
@@ -92,9 +94,9 @@ function ksFjall() {
   const vals = KS.real ? nom.map((v, i) => v ? toReal(v, years[i]) : null) : nom;
   let hi = 0; vals.forEach((v, i) => { if (v && v > (vals[hi] || 0)) hi = i; });
   const v1 = vals[vals.length - 1];
-  document.getElementById('ks-now').innerHTML = v1 ? `<b style="color:${col.tx}">${fmtInt(v1)}</b><span>þ.kr/m² árið ${last}${KS.real ? ' á verðlagi 2024' : ''}${hi !== vals.length - 1 ? `, hæst ${fmtInt(vals[hi])} árið ${years[hi]}` : ''}</span>` : '';
+  document.getElementById('ks-now').innerHTML = v1 ? `<b style="color:${col.tx}">${fmtInt(v1)}</b><span>þ.kr/m² árið ${last}${KS.real ? ` á verðlagi ${VNV_BASE}` : ''}${hi !== vals.length - 1 ? `, hæst ${fmtInt(vals[hi])} árið ${years[hi]}` : ''}</span>` : '';
   kProfile(document.getElementById('ks-fjall'), years, vals, col,
-    { ariaLabel: `Fermetraverð sumarhúsa ${ksS().stadur} ${years[0]} til ${last}${KS.real ? ' á verðlagi 2024' : ''}: úr ${fmtInt(vals[0])} í ${fmtInt(v1)} þúsund krónur, hæst ${fmtInt(vals[hi])} árið ${years[hi]}.` });
+    { ariaLabel: `Fermetraverð sumarhúsa ${ksS().stadur} ${years[0]} til ${last}${KS.real ? ` á verðlagi ${VNV_BASE}` : ''}: úr ${fmtInt(vals[0])} í ${fmtInt(v1)} þúsund krónur, hæst ${fmtInt(vals[hi])} árið ${years[hi]}.` });
 
   const n = years.map(y => by[y]?.nAll || 0);
   const dagar = KS.rows.map(r => { const d = new Date(r.thinglystdags); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); });
@@ -121,6 +123,22 @@ function ksFjall() {
     : '';
   kLine(document.getElementById('ks-mat'), years, mat, col, { ref: 100, fmt: v => v + '%',
     ariaLabel: `Söluverð sem hlutfall af fasteignamati, miðgildi eldri húsa, ${years[0]} til ${last}: ${mat.map((v, i) => v ? `${years[i]} ${v}%` : null).filter(Boolean).join(', ')}.` });
+}
+
+// Svæði sem ná yfir ólíka staði (SUMAR[..].kjarni): meðalverð kjarnans á móti öðrum sölum í póstnúmerinu
+function ksSkipting() {
+  const el = document.getElementById('ks-skipt'), kj = ksS().kjarni;
+  el.hidden = true;
+  if (!kj) return;
+  const fra = new Date(); fra.setFullYear(fra.getFullYear() - 2);
+  const nyl = KS.rows.filter(r => new Date(r.thinglystdags) >= fra && r.einflm > 0 && r.kaupverd / r.einflm > 10 && r.kaupverd / r.einflm < 2000);
+  const inni = r => kj.gotur.some(g => r.heimilisfang?.startsWith(g));
+  const a = nyl.filter(inni), b = nyl.filter(r => !inni(r));
+  if (a.length < 5 || b.length < 5) return;
+  const medal = x => fmtInt(x.reduce((s, r) => s + r.kaupverd / r.einflm, 0) / x.length);
+  const hus = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'sala' : 'sölur'}`;
+  el.textContent = `${kj.txt} var meðalverðið ${medal(a)} þ.kr/m² síðustu 24 mánuði (${hus(a.length)}), en ${medal(b)} annars staðar í póstnúmerinu (${hus(b.length)}).`;
+  el.hidden = false;
 }
 
 // Hverfin: lítil gröf í sama lit; punktur stærri með fleiri sölum, holur ef færri en 3
@@ -453,9 +471,9 @@ function khFjall() {
   let lo = 0; vals.forEach((v, i) => { if (v && (!vals[lo] || v < vals[lo])) lo = i; });
   const v1 = vals[vals.length - 1];
   document.getElementById('kh-now').innerHTML = v1
-    ? `<b style="color:var(--k-hofud-tx)">${fmtInt(v1)}</b><span>þ.kr/m² árið ${last}${KH.real ? ' á verðlagi 2024' : ''}, úr ${fmtInt(vals[lo])} árið ${years[lo]}</span>` : '';
+    ? `<b style="color:var(--k-hofud-tx)">${fmtInt(v1)}</b><span>þ.kr/m² árið ${last}${KH.real ? ` á verðlagi ${VNV_BASE}` : ''}, úr ${fmtInt(vals[lo])} árið ${years[lo]}</span>` : '';
   kProfile(document.getElementById('kh-fjall'), years, vals, khCol(),
-    { ariaLabel: `Fermetraverð ${years[0]} til ${last}${KH.real ? ' á verðlagi 2024' : ''}: úr ${fmtInt(vals[0])} í ${fmtInt(v1)} þúsund krónur, lægst ${fmtInt(vals[lo])} árið ${years[lo]}.` });
+    { ariaLabel: `Fermetraverð ${years[0]} til ${last}${KH.real ? ` á verðlagi ${VNV_BASE}` : ''}: úr ${fmtInt(vals[0])} í ${fmtInt(v1)} þúsund krónur, lægst ${fmtInt(vals[lo])} árið ${years[lo]}.` });
 
   const n = years.map(y => by[y]?.nAll || 0);
   // Aðeins mánaðartölur hér: hluti mánaðar m er áætlaður í réttu hlutfalli við dagafjölda
@@ -484,7 +502,8 @@ function khKpis(by, lsCount, elId = 'kh-kpis') {
     const ch = chg(a(p), a(c));
     set(`c${k}-l`, `${p} → ${c}`);
     set(`c${k}`, ch == null ? '—' : sg(ch), '');      // formerki nægir; rautt/blátt er frátekið fyrir markaðshita
-    set(`c${k}-s`, a(p) && a(c) ? `${fmtInt(a(p))} → ${fmtInt(a(c))} þ.kr/m²` : '');
+    const sk = kSkekkja(by, p, c), innan = sk != null && Math.abs(a(c) / a(p) - 1) * 100 <= sk;
+    set(`c${k}-s`, a(p) && a(c) ? `${fmtInt(a(p))} → ${fmtInt(a(c))} þ.kr/m²${sk == null ? '' : innan ? `, innan skekkjumarka (±${Math.round(sk)}%)` : `, skekkjumörk ±${Math.round(sk)}%`}` : '');
   });
 }
 
@@ -832,7 +851,7 @@ function ksSamanburdur() {
       + 'Verð / mat er miðgildi eldri húsa. '
       + (synaMat ? `Mat ${matAr} er miðgildi breytingar fasteignamats sumarhúsa á svæðinu um áramótin. ` : '')
       + 'Á sölu sýnir fjölda og miðgildi daga frá fyrstu auglýsingu. '
-      + 'Fáar sölur eru á hverju svæði, svo breyting á einu ári getur sveiflast mikið.';
+      + 'Fáar sölur eru á hverju svæði: breyting á einu ári er oft innan skekkjumarka, sem eru víða ±10–30%.';
     const lina = (r, S) => {
       const c = S?.col, nafn = S ? S.nafn : 'Öll sumarhús', undir = S ? String(S.postnr) : 'á landinu';
       return `<tr${S ? ` data-ssv="${r.sv}" class="${r.sv === KS.sv ? 'k-valid' : ''}"` : ' class="ks-sam-land"'}>
@@ -869,7 +888,7 @@ async function initSumar(sv = KS.sv) {
   const fail = () => { if (KS.sv === sv) document.getElementById('ks-fjall').innerHTML = '<p class="k-sub">Ekki tókst að sækja gögn. Reyndu aftur síðar.</p>'; };
   const loading = '<div class="ldw"><div class="ldr"></div>Sæki gögn…</div>';
   ['ks-fjall', 'ks-ls'].forEach(id => { document.getElementById(id).innerHTML = loading; });
-  ['ks-bars', 'ks-mat', 'ks-hverfi', 'ks-now', 'ks-ls-n', 'ks-avs-sum', 'ks-bars-t', 'ks-mat-t'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+  ['ks-bars', 'ks-mat', 'ks-hverfi', 'ks-now', 'ks-skipt', 'ks-ls-n', 'ks-avs-sum', 'ks-bars-t', 'ks-mat-t'].forEach(id => { document.getElementById(id).innerHTML = ''; });
   document.getElementById('ks-avs').innerHTML = '<tr><td colspan="5"><div class="ldw"><div class="ldr"></div>Sæki sölur og auglýsingar…</div></td></tr>';
   document.querySelectorAll('#ks-kpis .k-kv').forEach(e => { e.textContent = '—'; });
   try {
@@ -878,6 +897,7 @@ async function initSumar(sv = KS.sv) {
     KS.rows = k.data || [];
     if (k.error || !KS.rows.length) { sumarReady = null; return fail(); }
     ksFjall();
+    ksSkipting();
     khKpis(yearStatsFromRows(KS.rows, 10, 2000), ls.total ?? ls.length, 'ks-kpis');
     ksHverfi();
     khListings(ls, KS.rows, 'ks', 'var(--k-skorr-tx)');
@@ -962,10 +982,10 @@ function yearStatsFromRows(rows, fmMin, fmMax) {
   const by = {};
   for (const r of rows) {
     const y = new Date(r.thinglystdags).getFullYear();
-    const b = by[y] || (by[y] = { nAll: 0, nFm: 0, sumFm: 0 });
+    const b = by[y] || (by[y] = { nAll: 0, nFm: 0, sumFm: 0, sumFm2: 0 });
     b.nAll++;
     const fm = r.einflm > 0 ? r.kaupverd / r.einflm : 0;
-    if (fm > fmMin && fm < fmMax) { b.nFm++; b.sumFm += fm; }
+    if (fm > fmMin && fm < fmMax) { b.nFm++; b.sumFm += fm; b.sumFm2 += fm * fm; }
   }
   return by;
 }
@@ -995,6 +1015,17 @@ const K_COL = { hofud: SVAEDI.hofud.col, akureyri: SVAEDI.akureyri.col, reykjane
 // Önnur þéttbýlissvæði á forsíðu (á eftir höfuðborgarsvæðinu)
 const K_AUKA = [{ sv: 'akureyri' }, { sv: 'reykjanesbaer' }, { sv: 'selfoss' }, { sv: 'akranes' }];
 const kAvg = (by, y) => by?.[y]?.nFm ? by[y].sumFm / by[y].nFm : null;
+// 95% skekkjumörk (± prósentustig) á breytingu meðalfermetraverðs milli ára p → c: hve mikið breytingin getur
+// ráðist af því hvaða hús seldust. Aðeins til þar sem einstakar sölur eru sóttar (sumFm2), þ.e. sumarhúsin.
+const kSkekkja = (by, p, c) => {
+  const hl = y => {
+    const b = by?.[y]; if (!b?.sumFm2 || b.nFm < 2) return null;
+    const m = b.sumFm / b.nFm, v = (b.sumFm2 - b.nFm * m * m) / (b.nFm - 1);
+    return Math.max(v, 0) / b.nFm / (m * m);
+  };
+  const x = hl(p), y = hl(c);
+  return x == null || y == null ? null : 196 * kAvg(by, c) / kAvg(by, p) * Math.sqrt(x + y);
+};
 // Ekkert ár með sölu (fámenn samsetning) → líðandi ár, svo lykkjur „for (y = …; y <= last; y++)“ endi (annars -Infinity)
 const kLastYear = by => {
   const ar = Object.keys(by || {}).filter(y => by[y].nFm > 0).map(Number);
@@ -1059,7 +1090,7 @@ function kFjall() {
     : 'Fasteignaverð í tölum';
   if (KY.lastDate) {
     const d = new Date(KY.lastDate);
-    document.getElementById('k-fjall-cap').textContent = `Þ.kr á fermetra, meðaltal ársins. ${y1} til og með ${d.getDate()}. ${MAN_LANGT[d.getMonth()]}.`;
+    document.getElementById('k-fjall-cap').textContent = `Þ.kr á fermetra, meðaltal ársins. ${y1} til og með ${d.getDate()}. ${MAN_LANGT[d.getMonth()]}.${KY.fam === 'sumarhus' ? ' Fáar sölur eru á hverju svæði, svo breyting milli ára er oft innan skekkjumarka.' : ''}`;
   }
 }
 
@@ -1200,7 +1231,7 @@ const MH_SCALE = [
 ];
 // Mælikvarðar: hvaða átt þýðir „kólnun“ (cool = -1: lækkun er kólnun, +1: hækkun er kólnun)
 const MH_METRICS = {
-  yfir_asettu:  { label: 'Yfir ásettu verði', kpi: 'Seldust yfir ásettu verði', unit: '%', dec: 0, cool: -1, thr: 2, unitChg: 'prósentustig',
+  yfir_asettu:  { label: 'Á eða yfir ásettu', kpi: 'Seldust á eða yfir ásettu verði', unit: '%', dec: 0, cool: -1, thr: 2, unitChg: 'prósentustig',
                   sig: ['Kaupendur hafa sterkari stöðu', 'Meiri samkeppni um eignir'] },
   soluhlutfall: { label: 'Söluverð af ásettu', kpi: 'Söluverð sem hlutfall af ásettu', unit: '%', dec: 1, cool: -1, thr: 0.3, unitChg: 'stig',
                   sig: ['Afsláttur að aukast', 'Minni afsláttur'] },
@@ -1285,7 +1316,7 @@ function mhSummary(svaedi, c, changes) {
     const nuna = c.nuna?.dagar != null ? ` og þau sem eru á sölu núna hafa verið þar í um ${fmtInt(Math.round(c.nuna.dagar / 10) * 10)} daga` : '';
     return (p ? `Sumarhús seljast að jafnaði á um ${p} af ásettu verði${nuna}.` : '') + ' Fáar sölur, svo tölurnar sveiflast milli tímabila.';
   }
-  const parts = { yfir_asettu: ['færri eignir seljast yfir ásettu verði', 'fleiri eignir seljast yfir ásettu verði'],
+  const parts = { yfir_asettu: ['færri eignir seljast á eða yfir ásettu verði', 'fleiri eignir seljast á eða yfir ásettu verði'],
                   soluhlutfall: ['afslættir aukast', 'afslættir minnka'],
                   dagar: ['eignir eru lengur á sölu', 'eignir seljast hraðar'],
                   laekkad: ['fleiri seljendur lækka verð', 'færri seljendur lækka verð'] };
@@ -1949,7 +1980,7 @@ const VIEW_HASH = { yfirlit: 'yfirlit', hofud: 'hofud', akureyri: 'akureyri', re
 // Titill vafraflipa og leitarvéla eftir flipa (+ „ – Fasteignavaktin“, alls undir ~60 stöfum); forsíðan heldur aðaltitlinum.
 // Orðað eins og fólk leitar („fasteignaverð á Akureyri“, „sumarhús í Grímsnesi“). Götu- og eignasíður setja eigin titil.
 const VIEW_TITLE = { hofud: 'Fasteignaverð á höfuðborgarsvæðinu', akureyri: 'Fasteignaverð á Akureyri', reykjanesbaer: 'Fasteignaverð í Reykjanesbæ',
-  selfoss: 'Fasteignaverð á Selfossi', akranes: 'Fasteignaverð á Akranesi', sumar: 'Sumarhús í Skorradal: verð og sölur',
+  selfoss: 'Fasteignaverð á Selfossi', akranes: 'Fasteignaverð á Akranesi', sumar: 'Sumarhús í Skorradal og nágrenni: verð og sölur',
   grimsnes: 'Sumarhús í Grímsnesi: verð og sölur', blaskogar: 'Sumarhús í Bláskógabyggð: verð og sölur',
   kjos: 'Sumarhús í Kjós: verð og sölur', hvalfj: 'Sumarhús í Hvalfjarðarsveit: verð og sölur',
   hiti: 'Markaðshiti: hversu hratt seljast eignir', verdmat: 'Verðmat fasteignar', gata: 'Verð í götunni' };
@@ -1959,7 +1990,7 @@ const kSumarLys = stadur => `Verð á sumarhúsum ${stadur}: fermetraverð eftir
 const VIEW_LYSING = {
   hofud: 'Fermetraverð íbúða á höfuðborgarsvæðinu eftir árum og póstnúmerum, nýjustu þinglýstu sölur, verð eftir stærð og aldri, nýbyggingar og íbúðir á sölu núna.',
   akureyri: kIbudLys('á Akureyri'), reykjanesbaer: kIbudLys('í Reykjanesbæ'), selfoss: kIbudLys('á Selfossi'), akranes: kIbudLys('á Akranesi'),
-  sumar: kSumarLys('í Skorradal'), grimsnes: kSumarLys('í Grímsnesi'), blaskogar: kSumarLys('í Bláskógabyggð'),
+  sumar: kSumarLys('í Skorradal og nágrenni'), grimsnes: kSumarLys('í Grímsnesi'), blaskogar: kSumarLys('í Bláskógabyggð'),
   kjos: kSumarLys('í Kjós'), hvalfj: kSumarLys('í Hvalfjarðarsveit'),
   hiti: 'Hversu hratt seljast íbúðir og sumarhús? Söluhraði, söluverð á móti ásettu verði og fjöldi eigna á sölu eftir svæðum og mánuðum.',
   verdmat: 'Hvað er eignin mín virði? Áætlað söluverð út frá fasteignamati og nýlegum sölum í hverfinu, saga eignarinnar og sambærilegar sölur.'
