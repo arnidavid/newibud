@@ -21,6 +21,7 @@ Icelandic real estate dashboard for the Skorradalssvæðið area (postal code 31
 - `index.html` — layout and Chart.js canvases, script tags með `?v=N` cache-busters. Slóðir á skrár byrja á `/` (síðan er líka þjónuð á /gata/101/…)
 - **Slóðir:** `/`, `/hofud`, `/skorradalur` … (`VIEW_HASH`), `/eign/<fastanúmer>`, `/gata/<postnr>/<gata>`. nginx skilar index.html fyrir þær (`verkfaeri/nginx_slodir.conf`); gamlar `#`-slóðir eru fluttar í app.js. Nýr flipi = bæta í `VIEW_HASH`, `verkfaeri/nginx_slodir.conf` (+ á VPS), `verkfaeri/thjonn.py` og `verkfaeri/sitemap.py`
 - `sitemap.xml`, `robots.txt` — búið til með `python3 verkfaeri/sitemap.py` (götur með ≥3 sölur); keyra aftur öðru hvoru
+- **Titlar í HTML** (Facebook, leitarvélar án JS): nginx skiptir almenna titlinum/lýsingunni út með sub_filter. `verkfaeri/setja_titla.sh` (á VPS, notar `titlar.py`) býr það til; keyra aftur ef titli/lýsingu er breytt í index.html eða app.js, ef flipi bætist við, og öðru hvoru til að fá nýjar eignir. `K_LYSING` í app.js verður að vera eins og lýsingin í index.html
 - `api.js` — Supabase/PostgREST API module (IIFE pattern, exposed as `API`)
 - `app.js` — all chart rendering, data processing, UI logic
 - `style.css` — styles

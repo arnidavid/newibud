@@ -2093,7 +2093,8 @@ function kFraHash() {
 kFraHash();
 
 // Lýsing og aðalslóð síðunnar (fyrir leitarvélar og deilingu); null = almenna lýsingin
-const K_LYSING = document.querySelector('meta[name="description"]').content;
+// Verður að vera eins og í index.html. Ekki lesin þaðan: nginx setur lýsingu eignar/götu í HTML-ið (verkfaeri/titlar.py)
+const K_LYSING = 'Fermetraverð, nýjustu sölur, markaðshiti og verðmat íbúða á höfuðborgarsvæðinu, Akureyri, Reykjanesbæ, Selfossi og Akranesi, og sumarhúsa í Skorradal, Grímsnesi, Bláskógabyggð, Kjós og Hvalfjarðarsveit.';
 function kSetLysing(txt) {
   document.querySelector('meta[name="description"]').content = txt || K_LYSING;
   document.querySelector('meta[property="og:description"]').content = txt || K_LYSING;
