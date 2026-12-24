@@ -173,6 +173,13 @@ function ksHverfi() {
   }).join('');
 }
 
+// Heimilisfang í sölutöflum: tengill á eigin eignasíðu; án fastanúmers á auglýsinguna. txt er þegar vmEsc-að
+function kEignTengill(fastnum, txt, linkur) {
+  if (/^\d{7}$/.test(fastnum)) return `<a href="/eign/${fastnum}">${txt}</a>`;
+  const url = kHref(linkur);
+  return url ? `<a href="${url}" target="_blank" rel="noopener">${txt}</a>` : txt;
+}
+
 // Auglýst og selt: nýjustu 20 sölur, ásett verð þar sem auglýsing fannst (pickListingForSale)
 async function ksAvs() {
   const sv = KS.sv, postnr = ksS().postnr;
@@ -190,10 +197,9 @@ async function ksAvs() {
     return { sale, l, ask, d: ask ? Math.round((sale.kaupverd / ask - 1) * 100) : null };
   });
   tb.innerHTML = pairs.map(({ sale, l, ask, d }) => {
-    const url = sale.fastnum && sale.heinum ? `https://fastinn.is/fasteignir/${sale.heinum}/${sale.fastnum}` : kHref(l?.linkur);
     const a = vmEsc(sale.heimilisfang);
     return `<tr data-addr="${a.toLowerCase()}">
-      <th scope="row" class="c-eign" style="text-align:left;font-weight:600">${url ? `<a href="${url}" target="_blank" rel="noopener">${a}</a>` : a}<span class="k-sub">${fmtM2(sale.einflm)}, þinglýst ${fmtDagAr(sale.thinglystdags)}</span></th>
+      <th scope="row" class="c-eign" style="text-align:left;font-weight:600">${kEignTengill(sale.fastnum, a, l?.linkur)}<span class="k-sub">${fmtM2(sale.einflm)}, þinglýst ${fmtDagAr(sale.thinglystdags)}</span></th>
       <td class="c-ask r" style="color:var(--k-muted)">${!ask ? '' : kHref(l.linkur) ? `<a href="${kHref(l.linkur)}" target="_blank" rel="noopener" title="Opna auglýsingu">${fmtMkr(ask)}</a>` : fmtMkr(ask)}</td>
       <td class="c-selt r" style="font-weight:700">${fmtMkr(sale.kaupverd)}</td>
       <td class="c-mun r ${d > 0 ? 'k-up' : d < 0 ? 'k-down' : ''}" style="font-weight:700">${d == null ? '' : (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + '%'}</td>
@@ -1136,7 +1142,6 @@ kSvt.addEventListener('click', e => {
 
 function kSaleRow(r, reg, { postnrOnly = false } = {}) {
   const l = r.listing, c = K_COL[reg];
-  const propUrl = r.fastnum && r.heinum ? `https://fastinn.is/fasteignir/${r.heinum}/${r.fastnum}` : kHref(l?.linkur);
   const askThkr = l?.verd ? l.verd / 1000 : 0;
   const diff = askThkr ? Math.round((r.kaupverd - askThkr) / askThkr * 100) : null;
   // Ásett verð vísar á auglýsinguna sjálfa (heimilisfangið á eignasíðuna)
@@ -1145,7 +1150,7 @@ function kSaleRow(r, reg, { postnrOnly = false } = {}) {
   const svaedi = SUMAR[reg] ? SUMAR[reg].i_txt : postnrOnly ? r.postnr : reg === 'akureyri' ? r.postnr + ' Akureyri' : vmPostTxt(r.postnr);
   const addr = vmEsc(r.heimilisfang);
   return `<tr>
-    <th scope="row" class="c-eign" style="text-align:left;font-weight:600">${postnrOnly ? '' : `<span class="k-sw" style="background:${c.c}"></span>`}${propUrl ? `<a href="${propUrl}" target="_blank" rel="noopener">${addr}</a>` : addr}<span class="k-sub"${postnrOnly ? '' : ' style="margin-left:14px"'}>${vmEsc(r.tegund)}, ${fmtDag(r.thinglystdags)}${postnrOnly ? `<span class="k-mob">, ${r.postnr}</span>` : ''}</span></th>
+    <th scope="row" class="c-eign" style="text-align:left;font-weight:600">${postnrOnly ? '' : `<span class="k-sw" style="background:${c.c}"></span>`}${kEignTengill(r.fastnum, addr, l?.linkur)}<span class="k-sub"${postnrOnly ? '' : ' style="margin-left:14px"'}>${vmEsc(r.tegund)}, ${fmtDag(r.thinglystdags)}${postnrOnly ? `<span class="k-mob">, ${r.postnr}</span>` : ''}</span></th>
     <td class="c-svaedi" style="color:var(--k-muted)">${svaedi}</td>
     <td class="c-staerd r">${fmtM2(r.einflm)}</td>
     <td class="c-ask r" style="color:var(--k-muted)">${ask}</td>
