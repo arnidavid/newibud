@@ -389,9 +389,12 @@ function kSolurAri(elBars, elT, years, n, col, uppAd, heild) {
   elBars.dataset.k = token;
   const teikna = til => {
     if (elBars.dataset.k !== token) return;   // svæði skipt á meðan beðið var
-    const s = til && til.getFullYear() === last ? kArSamanburdur(til, uppAd, heild) : null;
+    const heilt = last < new Date().getFullYear();   // síðasta ár er búið: engin áætlun, líðandi ár aðeins í textanum
+    const s = til && til.getFullYear() === last && !heilt ? kArSamanburdur(til, uppAd, heild) : null;
+    const nytt = til && til.getFullYear() > last ? kArSamanburdur(til, uppAd, heild) : null;
     const br = s?.ifyrra ? Math.round((s.nu / s.ifyrra - 1) * 100) : null;
-    elT.textContent = `flestar ${fmtInt(n[nmax])} árið ${years[nmax]}; ${fmtInt(n[n.length - 1])} það sem af er ${last}`
+    elT.textContent = `flestar ${fmtInt(n[nmax])} árið ${years[nmax]}; ${fmtInt(n[n.length - 1])} ${heilt ? 'árið' : 'það sem af er'} ${last}`
+      + (nytt ? `. Það sem af er ${til.getFullYear()}: ${fmtInt(nytt.nu)}, á sama tíma í fyrra ${fmtInt(nytt.ifyrra)}` : '')
       + (br != null ? ` á móti ${fmtInt(s.ifyrra)} á sama tíma í fyrra (${br > 0 ? '+' : br < 0 ? '−' : ''}${Math.abs(br)}%)` : '')
       + (s?.aaetlun ? `. Strikað: áætlað um ${fmtInt(s.aaetlun)} á árinu` : '');
     kBars(elBars, years, n, col, `Fjöldi sölna á ári ${years[0]} til ${last}, flestar ${fmtInt(n[nmax])} árið ${years[nmax]}${s?.aaetlun ? `; áætlað um ${fmtInt(s.aaetlun)} árið ${last}` : ''}.`, s?.aaetlun);
@@ -408,7 +411,7 @@ function kBars(el, years, vals, col, ariaLabel, aaetlun = null) {
   el.innerHTML = `<svg viewBox="0 0 ${W} ${B}" preserveAspectRatio="none" role="img" aria-label="${ariaLabel}" style="height:90px">
       ${aaetlun > vals[n - 1] ? `<rect x="${ab.toFixed(1)}" y="${(B - ah).toFixed(1)}" width="${bw.toFixed(1)}" height="${ah.toFixed(1)}" fill="none" stroke="${col.c}" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"><title>${years[n - 1]}: áætlað um ${fmtInt(aaetlun)}</title></rect>` : ''}
       ${vals.map((v, i) => { if (!v) return ''; const h = v / max * (B - 4); const bx = Math.min(Math.max(x(i) - bw / 2, 0), W - bw);
-        return `<rect x="${bx.toFixed(1)}" y="${(B - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${i === n - 1 ? col.fill2 : col.c}"><title>${years[i]}: ${fmtInt(v)}</title></rect>`; }).join('')}
+        return `<rect x="${bx.toFixed(1)}" y="${(B - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${years[i] >= new Date().getFullYear() ? col.fill2 : col.c}"><title>${years[i]}: ${fmtInt(v)}</title></rect>`; }).join('')}
       <line x1="0" x2="${W}" y1="${B}" y2="${B}" stroke="#1C2B33" vector-effect="non-scaling-stroke"/>
     </svg>`
     + [0, n - 1].map(i => `<span class="k-xl" style="left:${pct(x(i), W)}%;transform:${i ? 'translateX(-100%)' : 'none'}">${years[i]}</span>`).join('');
@@ -610,7 +613,8 @@ async function renderNybyggingar(sv, postnr, tegund, kaupTegund) {
   ]);
   if (!khCurrent(sv, postnr, tegund)) return;
   const sec = document.getElementById('kh-ny');
-  const rows = (data || []).filter(r => r.ar >= 2010).map(r => ({ ...r, n_allt: +r.n_allt, n_ny: +r.n_ny, n_fm: +r.n_fm, n_fm_ny: +r.n_fm_ny }));
+  const nyLast = kLastYearN((data || []).map(r => ({ ar: r.ar, n: r.n_fm })));   // sama ár og í gröfunum fyrir ofan
+  const rows = (data || []).filter(r => r.ar >= 2010 && r.ar <= nyLast).map(r => ({ ...r, n_allt: +r.n_allt, n_ny: +r.n_ny, n_fm: +r.n_fm, n_fm_ny: +r.n_fm_ny }));
   sec.hidden = !rows.length;
   if (!rows.length) return;
 
@@ -620,7 +624,7 @@ async function renderNybyggingar(sv, postnr, tegund, kaupTegund) {
   const fmEldra = r => r.n_fm - r.n_fm_ny > 0 ? (r.sum_fm - (r.sum_fm_ny || 0)) / (r.n_fm - r.n_fm_ny) : null;
 
   let imax = 0; nNy.forEach((v, i) => { if (v > nNy[imax]) imax = i; });
-  document.getElementById('kh-ny-bars-t').textContent = `flestar ${fmtInt(nNy[imax])} árið ${years[imax]}, ${fmtInt(cur.n_ny)} það sem af er ${last}`;
+  document.getElementById('kh-ny-bars-t').textContent = `flestar ${fmtInt(nNy[imax])} árið ${years[imax]}, ${fmtInt(cur.n_ny)} ${last < new Date().getFullYear() ? 'árið' : 'það sem af er'} ${last}`;
   kBars(document.getElementById('kh-ny-bars'), years, nNy, khCol(),
     `Seldar nýbyggingar á ári ${years[0]} til ${last}, flestar ${fmtInt(nNy[imax])} árið ${years[imax]}.`);
   let pmax = 0; pctNy.forEach((v, i) => { if (v > pctNy[pmax]) pmax = i; });
@@ -630,7 +634,10 @@ async function renderNybyggingar(sv, postnr, tegund, kaupTegund) {
 
   // Söluhraði: aðeins til fyrir svæðið allt og allar tegundir (reiknað úr auglýsingum)
   const mhSv = (mh || []).filter(r => r.svaedi === sv);
-  const arNy = mhSv.filter(r => r.gerd === 'ar_ny'), arEl = mhSv.filter(r => r.gerd === 'ar_eldra');
+  // Líðandi ár aðeins með þegar dagar á sölu eru komnir og sölurnar nógu margar (annars „0 dagar“ eða ein sala í janúar)
+  const arEl = mhSv.filter(r => r.gerd === 'ar_eldra'), arNyAllt = mhSv.filter(r => r.gerd === 'ar_ny');
+  const hrLast = kLastYearN(arNyAllt.filter(r => r.dagar != null).map(r => ({ ar: r.timabil.slice(0, 4), n: r.n })));
+  const arNy = arNyAllt.filter(r => Number(r.timabil.slice(0, 4)) <= hrLast);
   const latest = g => mhSv.filter(r => r.gerd === g).sort((a, b) => b.timabil.localeCompare(a.timabil))[0];
   const nunaNy = latest('nuna_ny'), nunaEl = latest('nuna_eldra');
   const hNy = arNy[arNy.length - 1], hEl = hNy && arEl.find(r => r.timabil === hNy.timabil);
@@ -643,7 +650,7 @@ async function renderNybyggingar(sv, postnr, tegund, kaupTegund) {
     card(`Fermetraverð nýbygginga ${last}`, fN ? fmtInt(fN) : '—',
       dFm != null ? `${dFm > 0 ? '+' : dFm < 0 ? '−' : '±'}${Math.abs(dFm)}% miðað við eldri (${fmtInt(fE)})` : 'of fáar sölur')
   ];
-  if (hNy) cards.push(card(`Dagar á sölu ${hYr}`, fmtInt(hNy.dagar), `nýbyggingar; eldri eignir ${hEl ? fmtInt(hEl.dagar) : '—'}`));
+  if (hNy) cards.push(card(`Dagar á sölu ${hYr}`, fmtInt(hNy.dagar), `nýbyggingar; eldri eignir ${hEl?.dagar != null ? fmtInt(hEl.dagar) : '—'}`));
   if (nunaNy) cards.push(card('Nýbyggingar á sölu núna', fmtInt(nunaNy.n), `miðgildi ${fmtInt(nunaNy.dagar)} daga á sölu`));
   const kpis = document.getElementById('kh-ny-kpis');
   kpis.innerHTML = cards.join('');
@@ -658,12 +665,15 @@ async function renderNybyggingar(sv, postnr, tegund, kaupTegund) {
     <td class="r">${pair(n?.dagar, e?.dagar, dg)}</td>
     <td class="r">${soluverd ? pair(n?.soluhlutfall, e?.soluhlutfall, pc) : '<span class="k-sub">–</span>'}</td>
     <td class="r">${pair(n?.laekkad, e?.laekkad, pc)}</td></tr>`;
-  document.getElementById('kh-ny-hradi').innerHTML = arNy.map(n => tr(n.timabil.slice(0, 4) + (n.timabil.slice(0, 4) === String(new Date().getFullYear()) ? ' (það sem af er)' : ''),
+  // Ár sem hætti að uppfærast áður en því lauk (2026: til 3. nóv.) er merkt, svo það líti ekki út sem heilt ár
+  const arTxt = n => { const a = n.timabil.slice(0, 4), u = String(n.uppfaert || '');
+    return a + (a === String(new Date().getFullYear()) ? ' (það sem af er)' : u.slice(0, 4) === a ? ` (til ${fmtDag(u)})` : ''); };
+  document.getElementById('kh-ny-hradi').innerHTML = arNy.map(n => tr(arTxt(n),
       n, arEl.find(e => e.timabil === n.timabil), true)).join('')
     + (nunaNy ? tr('Á sölu núna', nunaNy, nunaEl, false) : '');
   const svNafn = SVAEDI[sv].nafn;
   document.getElementById('kh-ny-hradi-n').textContent =
-    (hEl ? `Árið ${hYr} voru nýbyggingar að jafnaði ${fmtInt(hNy.dagar)} daga á sölu en eldri eignir ${fmtInt(hEl.dagar)}. ` : '')
+    (hEl?.dagar != null ? `Árið ${hYr} voru nýbyggingar að jafnaði ${fmtInt(hNy.dagar)} daga á sölu en eldri eignir ${fmtInt(hEl.dagar)}. ` : '')
     + (postnr !== 0 || tegund !== 'all' ? `Söluhraðinn á við ${svNafn} allt og allar tegundir íbúðarhúsnæðis.` : '');
 }
 
@@ -844,10 +854,11 @@ function ksSamanburdur() {
     const land = d.find(r => r.sv === 'landid');
     const til = d[0].til, tilD = new Date(til), y = tilD.getFullYear();
     // Raunbreyting á 5 árum: fermetraverð leiðrétt fyrir verðlagi (ársmeðaltal vísitölu neysluverðs)
-    const vnvR = VNV[y] && VNV[y - 5] ? VNV[y] / VNV[y - 5] : null;
+    // (vísitala nýs árs kemur ekki fyrr en í febrúar; þangað til gildir fyrra ár, sem 12 mánuðirnir ná mest yfir)
+    const vy = VNV[y] ? y : y - 1, vnvR = VNV[vy] && VNV[vy - 5] ? VNV[vy] / VNV[vy - 5] : null;
     const raun = r => r.fm_12 && r.fm_5ar && vnvR ? Math.round((r.fm_12 / (r.fm_5ar * vnvR) - 1) * 100) : null;
     // Fyrirhugað mat er birt í júní fyrir næsta ár; fyrir júní er það mat yfirstandandi árs (fyrir endurhleðslu í jan.)
-    const matAr = tilD.getMonth() >= 5 ? y + 1 : y, synaMat = d.some(r => r.mat_naesta_pct != null);
+    const matAr = tilD.getMonth() >= 5 ? y + 1 : y, synaMat = d.some(r => Number(r.mat_naesta_pct));   // tómt eða 0 = nýja matið þegar orðið gildandi
     const matH = document.getElementById('ks-sam-mat-h');
     matH.hidden = !synaMat; matH.textContent = `Mat ${matAr}`;
     const pct1 = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
@@ -1032,11 +1043,22 @@ const kSkekkja = (by, p, c) => {
   const x = hl(p), y = hl(c);
   return x == null || y == null ? null : 196 * kAvg(by, c) / kAvg(by, p) * Math.sqrt(x + y);
 };
-// Ekkert ár með sölu (fámenn samsetning) → líðandi ár, svo lykkjur „for (y = …; y <= last; y++)“ endi (annars -Infinity)
+// Áramót: ein janúarsala má ekki verða aðaltala svæðis. Fyrri hluta árs tekur nýja árið því ekki við fyrr en komnar
+// eru 10 sölur (eða helmingur af sölum fyrra árs ef þær voru færri en 20) og minnst 5 % af fjölda fyrra árs; þangað til
+// sýnir síðan síðasta heila ár. Mælt á 2015–2026: meðaltal einnar sölu víkur að jafnaði 28 % frá ársmeðaltali
+// sumarhúsa, 10 sölur um 8 %. Frá 1. júlí gildir líðandi ár alltaf.
+const kArNog = (n, fyrra) => new Date().getMonth() >= 6
+  || n >= Math.max(Math.min(10, Math.ceil((fyrra || 0) / 2)), Math.ceil((fyrra || 0) * 0.05));
+// Nýjasta árið sem má sýna sem aðaltölu. Ekkert ár með sölu (fámenn samsetning) → líðandi ár, svo lykkjur
+// „for (y = …; y <= last; y++)“ endi (annars -Infinity)
 const kLastYear = by => {
-  const ar = Object.keys(by || {}).filter(y => by[y].nFm > 0).map(Number);
-  return ar.length ? Math.max(...ar) : new Date().getFullYear();
+  const ar = Object.keys(by || {}).filter(y => by[y].nFm > 0).map(Number), nu = new Date().getFullYear();
+  if (!ar.length) return nu;
+  const last = Math.max(...ar);
+  return last === nu && by[last - 1]?.nFm > 0 && !kArNog(by[last].nFm, by[last - 1].nFm) ? last - 1 : last;
 };
+// Sama regla fyrir raðir úr gagnagrunninum með ári og fjölda: [{ ar, n }]
+const kLastYearN = rows => kLastYear(Object.fromEntries(rows.map(r => [r.ar, { nFm: Number(r.n) }])));
 
 // Forsíðan sýnir eina tegund í einu (íbúðir eða sumarhús): fjall, svæðatafla og nýjustu sölur.
 // Fyrsta svæðið í hverri tegund er fyllta „fjallið“ með hæðarlínum; hin eru línur ofan á.
@@ -1049,11 +1071,14 @@ const kUndir = sv => SUMAR[sv] ? `Sumarhús, ${SUMAR[sv].postnr}` : sv === 'hofu
 // Gögn forsíðunnar: by[sv] = ársmeðaltöl, ls[sv] = fjöldi á sölu, solur[sv] = nýjustu sölur
 const KY = { fam: 'ibudir', by: {}, ls: {}, solur: {}, lastDate: null, solurOpin: false };
 
+// Forsíðan sýnir öll svæðin á sama ári: nýja árið tekur við þegar nógu margar sölur eru komnar á þeim öllum
+const kFamAr = svs => Math.min(...svs.map(sv => kLastYear(KY.by[sv])));
+
 // Verðfjallið: fermetraverð á ári sem hæðarsnið; hver lárétt lína í fjallinu = 100 þ.kr/m²
 function kFjall() {
   const svs = K_FAM[KY.fam].svs.filter(sv => KY.by[sv]);
   if (!svs.length) return;
-  const y1 = Math.max(...svs.map(sv => kLastYear(KY.by[sv]))), years = [];
+  const y1 = kFamAr(svs), years = [];
   for (let y = 2008; y <= y1; y++) years.push(y);
   const S = svs.map(sv => ({ sv, v: years.map(y => kAvg(KY.by[sv], y)) }));
   const F = S[0], L = S.slice(1);   // F = fyllta fjallið
@@ -1096,18 +1121,20 @@ function kFjall() {
     : 'Fasteignaverð í tölum';
   if (KY.lastDate) {
     const d = new Date(KY.lastDate);
-    document.getElementById('k-fjall-cap').textContent = `Þ.kr á fermetra, meðaltal ársins. ${y1} til og með ${d.getDate()}. ${MAN_LANGT[d.getMonth()]}.${KY.fam === 'sumarhus' ? ' Fáar sölur eru á hverju svæði, svo breyting milli ára er oft innan skekkjumarka.' : ''}`;
+    document.getElementById('k-fjall-cap').textContent = `Þ.kr á fermetra, meðaltal ársins${d.getFullYear() > y1
+      ? `, til og með ${y1}. Árið ${d.getFullYear()} bætist við þegar nógu margar sölur eru komnar.`
+      : `. ${y1} til og með ${d.getDate()}. ${MAN_LANGT[d.getMonth()]}.`}${KY.fam === 'sumarhus' ? ' Fáar sölur eru á hverju svæði, svo breyting milli ára er oft innan skekkjumarka.' : ''}`;
   }
 }
 
 // Svæðataflan er líka skýring grafsins: raðað eftir nýjasta fermetraverði, eins og línurnar enda
 function kSvTafla() {
   const svs = K_FAM[KY.fam].svs.filter(sv => KY.by[sv]);
+  const y = svs.length ? kFamAr(svs) : null;
   const rows = svs.map(sv => {
-    const by = KY.by[sv], y = kLastYear(by), v = kAvg(by, y), p = kAvg(by, y - 1);
-    return { sv, y, v, ch: v && p ? Math.round((v - p) / p * 100) : null };
+    const by = KY.by[sv], v = kAvg(by, y), p = kAvg(by, y - 1);
+    return { sv, v, ch: v && p ? Math.round((v - p) / p * 100) : null };
   }).sort((a, b) => (b.v || 0) - (a.v || 0));
-  const y = rows[0]?.y;
   if (y) {
     document.getElementById('k-svt-fm').textContent = `Þ.kr/m² ${y}`;
     document.getElementById('k-svt-chg').textContent = `Frá ${y - 1}`;
@@ -1279,10 +1306,11 @@ function mhCompute(svaedi) {
       prev[k] = mhAvg(last.map(ym => byYm[mhShift(ym, -12)]?.[k]));
     }
     const [a, b] = [last[0], last[last.length - 1]].map(ym => MAN_LANGT[Number(ym.slice(5)) - 1]);
+    const aramot = last[0].slice(0, 4) !== last[last.length - 1].slice(0, 4);   // t.d. nóv. 2026 til jan. 2027
     return {
       cur, prev, keys: Object.keys(MH_METRICS), series: months, fullMonths: full,
-      period: `Staðan núna – ${a} til ${b} ${last[last.length - 1].slice(0, 4)}`,
-      refLabel: 'Sama tíma ' + (Number(last[0].slice(0, 4)) - 1)
+      period: `Staðan núna – ${a}${aramot ? ' ' + last[0].slice(0, 4) : ''} til ${b} ${last[last.length - 1].slice(0, 4)}`,
+      refLabel: aramot ? 'Sama tíma árið áður' : 'Sama tíma ' + (Number(last[0].slice(0, 4)) - 1)
     };
   }
   // Sumarhúsasvæðin: síðasta heila hálfa ár borið saman við sama hálfa ár árið áður
@@ -1545,6 +1573,7 @@ function vmSetMode(mode) {
   document.querySelectorAll('.vm-mode').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   document.getElementById('vm-addr').hidden = mode !== 'addr';
   document.getElementById('vm-manual').hidden = mode !== 'manual';
+  if (mode === 'manual') kMatReitur();
 }
 
 async function vmSearch(q) {
@@ -1613,7 +1642,7 @@ function vmPickUnit(i, saga = null) {
     ++VM.cseq;                                                    // hunsa eldri verðmatsútreikning
     document.getElementById('vm-res-sub').textContent = title;
     document.getElementById('vm-res-body').innerHTML = `<p class="vm-empty">Verðmat íbúðarhúsnæðis er aðeins reiknað á höfuðborgarsvæðinu, Akureyri, Reykjanesbæ, Selfossi og Akranesi. Sölusaga eignarinnar er hér fyrir neðan.</p>`
-      + (u.fasteignamat ? `<dl class="k-vfacts"><div><dt>Fasteignamat 2026</dt><dd>${fmtMkr(u.fasteignamat)}</dd></div>${u.fasteignamat_2027 ? `<div><dt>Fasteignamat 2027</dt><dd>${fmtMkr(u.fasteignamat_2027)}</dd></div>` : ''}</dl>` : '');
+      + (u.fasteignamat ? `<dl class="k-vfacts">${kMatLinur(u.fasteignamat, u.fasteignamat_2027)}</dl>` : '');
     document.getElementById('vm-comps-box').hidden = true;
   }
   vmSaga(u.fastnum, saga);
@@ -1644,7 +1673,7 @@ async function vmOpenFastnum(fastnum) {
 // Skilar false ef ekkert er til að teikna.
 function kSoguGraf(graf, legend, pts, hverfi, o) {
   const nu = new Date().getFullYear(), ar = t => new Date(t).getFullYear();
-  const y0 = Math.min(2006, ...pts.map(p => ar(p.t))), hv = hverfi.filter(h => h.ar >= y0 && Number(h.n) >= 3);
+  const y0 = Math.min(2006, ...pts.map(p => ar(p.t))), hvLast = kLastYearN(hverfi), hv = hverfi.filter(h => h.ar >= y0 && h.ar <= hvLast && Number(h.n) >= 3);
   if (!pts.length && hv.length < 2) return false;
   const W = 1000, H = 240, t0 = Date.UTC(y0, 0, 1), t1 = Date.UTC(nu + 1, 0, 1);
   const all = [...pts.map(p => p.v), ...hv.map(h => Number(h.fm))];
@@ -1689,7 +1718,7 @@ async function vmSaga(fastnum, data = null) {
   box.hidden = false;
   const e = data.eign, S = data.solur || [], Hv = data.hverfi || [];
   const teg = VM_TEG_THGF[e.tegund] || 'eignum';
-  const hvBy = Object.fromEntries(Hv.map(h => [h.ar, Number(h.fm)]));
+  const hvLast = kLastYearN(Hv), hvBy = Object.fromEntries(Hv.filter(h => h.ar <= hvLast).map(h => [h.ar, Number(h.fm)]));
   const ar = d => new Date(d).getFullYear();
   document.getElementById('vm-saga-sub').textContent = `Fastanúmer F${e.fastnum}`;   // heimilisfang og byggingarár eru í hausnum
 
@@ -1745,6 +1774,26 @@ async function vmSaga(fastnum, data = null) {
     ? `Sölusaga ${e.heimilisfang}, ${e.postnr}: ${S.length === 1 ? 'seld einu sinni' : `${S.length} sölur`} síðan 2006, síðast á ${fmtMkr(S[S.length - 1].kaupverd)} ${fmtDagLangt(S[S.length - 1].dags)}. Fermetraverð borið saman við hverfið.`
     : `${e.heimilisfang}, ${e.postnr}: engin sala á markaðsverði síðan 2006. Fasteignamat og sölur í hverfinu.`);
 }
+
+// Hvaða ár „gildandi“ mat í gögnunum á við. Mat næsta árs er birt í júní og verður gildandi þegar kaupskráin er
+// endurhlaðin eftir áramót. Janúar–maí: sé næsta mat enn skráð sérstaklega er endurhleðslan eftir og gildandi mat er fyrra árs.
+const kMatNaesta = (mat, naesta, d = new Date()) => Number(naesta) > 0 && (Number(naesta) !== Number(mat) || d.getMonth() >= 5);
+const kMatAr = (mat, naesta, d = new Date()) => d.getFullYear() - (d.getMonth() < 5 && kMatNaesta(mat, naesta, d) ? 1 : 0);
+// <div>-línur með fasteignamati eignar: gildandi og næsta ár ef það er komið
+const kMatLinur = (mat, naesta, breyting = false) => {
+  const ar = kMatAr(mat, naesta), b = (naesta / mat - 1) * 100;
+  return `<div><dt>Fasteignamat ${ar}</dt><dd>${fmtMkr(mat)}</dd></div>` + (kMatNaesta(mat, naesta)
+    ? `<div><dt>Fasteignamat ${ar + 1}</dt><dd>${fmtMkr(naesta)}${breyting ? ` <small>${b >= 0 ? '+' : '−'}${Math.abs(b).toFixed(1).replace('.', ',')}%</small>` : ''}</dd></div>` : '');
+};
+// „Slá inn mat“: ártalið í reitnum fylgir gögnunum sem reiknað er út frá (nokkrar gamlar sölur, þær breytast aðeins við endurhleðslu)
+let kMatReiturP = null;
+const kMatReitur = () => kMatReiturP ||= API.query('kaupskra', { select: 'fasteignamat_gildandi,fyrirhugad_fasteignamat', postnr: 'eq.108',
+  fasteignamat_gildandi: 'gt.0', thinglystdags: 'gte.2020-01-01', order: 'thinglystdags.asc', limit: 9 }, { paginate: false })
+  .then(({ data }) => {
+    if (!data?.length) { kMatReiturP = null; return; }
+    const ar = data.map(r => kMatAr(r.fasteignamat_gildandi, r.fyrirhugad_fasteignamat)).sort();
+    document.getElementById('vm-mat-ar').textContent = ar[ar.length >> 1];
+  });
 
 // Tekur „68.000.000“, „68000000“, „68000“ (þ.kr), „68“ eða „68,5“ (m.kr) → þ.kr
 // Komma er aukastafur; punktur er þúsundaskil ef þrír tölustafir fylgja (68.000), annars aukastafur (68.5)
@@ -1867,7 +1916,6 @@ async function vmCompute(e) {
              : d.svaedi === 'sveitarfelag' ? `í sama sveitarfélagi (of fáar sölur í ${e.postnr} einu)`
              : d.svaedi === 'landid' ? `á landinu öllu (of fáar sölur í ${e.postnr} og sveitarfélaginu)`
              : `${{ akureyri: 'á Akureyri', reykjanesbaer: 'í Reykjanesbæ', selfoss: 'á Selfossi', akranes: 'á Akranesi' }[d.svaedi] || 'á höfuðborgarsvæðinu'} (of fáar sölur í ${e.postnr} einu)`;
-  const breyt27 = e.mat27 ? (e.mat27 / e.mat - 1) * 100 : null;
   // Sumarhús víkja mun meira frá fasteignamati en íbúðir (bakprófun: miðgildisskekkja 14–18 % á móti 5–8 %),
   // svo bilið er aðaltalan og miðjan aðeins merki á kvarðanum
   const sumar = e.tegund === 'Sumarhús';
@@ -1882,8 +1930,7 @@ async function vmCompute(e) {
     + vmKvardi(e.mat, lo, mid, hi, d.samb || [], man) + `<div id="vm-eiginl"></div></div>
     <div class="k-vres-hlid">
     <dl class="k-vfacts">
-      <div><dt>Fasteignamat 2026</dt><dd>${fmtMkr(e.mat)}</dd></div>
-      ${e.mat27 ? `<div><dt>Fasteignamat 2027</dt><dd>${fmtMkr(e.mat27)} <small>${breyt27 >= 0 ? '+' : '−'}${Math.abs(breyt27).toFixed(1).replace('.', ',')}%</small></dd></div>` : ''}
+      ${kMatLinur(e.mat, e.mat27, true)}
       <div><dt>Sölur ${d.svaedi === 'postnr' ? 'í ' + e.postnr : 'á svæðinu'}, % af mati</dt><dd>${vmPct(d.p50)}</dd></div>
     </dl>
     <p class="k-figp k-vres-skyr">${teg.replace(/^./, c => c.toUpperCase())} ${hvar} seldust að jafnaði á ${vmPct(d.p50)} af fasteignamati síðustu ${man} mánuði (${fmtInt(d.n)} sölur). Helmingur seldist á ${vmPct(d.p25)}–${vmPct(d.p75)} af mati, og það er bilið. ${sumar

@@ -66,6 +66,7 @@ Eftir breytingar á JS/CSS: bæta `?v=N` við script/link tags í `index.html` t
 - `POSTNR = 311` — Skorradalssvæðið postal code
 - `HVERFI` — list of neighbourhoods within the area (Fitjahlíð, Dagverðarnes, Vatnsendahlíð, etc.)
 - `VNV` — Icelandic CPI values by year, used for real price calculations
+- **Líðandi ár:** nota `kLastYear(by)` / `kLastYearN(rows)`, aldrei hæsta ártalið beint – fyrri hluta árs sýnir síðan síðasta heila ár þar til nógu margar sölur eru komnar (`kArNog`)
 - Fermetraverð (fm.verð) = price per square meter in thousands of ISK (þ.kr/m²)
 - `onothaefur_samningur` — invalid/non-arm's-length contracts, filtered out
 - `kaupverd` er í þúsundum ISK (þ.kr) — fastinn.is Algolia skilar fullu ISK → deila með 1000
