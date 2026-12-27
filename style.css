@@ -295,6 +295,11 @@ a.k-col:hover .k-col-t { text-decoration: underline; text-underline-offset: 4px;
 .k-svt tbody tr:hover .c-sv a { text-decoration: underline; text-underline-offset: 3px; }
 .k-svt .c-v { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
 .k-svt .c-chg, .k-svt .c-ls { color: var(--k-muted); }
+.k-arid { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-top: 26px; padding: 16px 20px; background: var(--k-hofud-fill); color: var(--k-ink); text-decoration: none; }
+.k-arid b { font-size: 19px; font-weight: 800; letter-spacing: -.2px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.k-arid span { font-size: 15px; color: var(--k-muted); }
+.k-arid:hover b { text-decoration-thickness: 2px; }
+.k-arid:focus-visible { outline: 3px solid #2f5f8a; outline-offset: 2px; }
 .k-figcap { font-size: 13px; color: var(--k-muted); margin-top: 34px; }
 .k-col-t { display: block; font-size: 22px; font-weight: 800; }
 .k-col-p { display: block; margin-top: 6px; color: var(--k-muted); font-size: 15px; line-height: 1.5; }

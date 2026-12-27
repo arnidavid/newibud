@@ -1,6 +1,6 @@
 """Býr til sitemap.xml og robots.txt fyrir leitarvélar.
 
-sitemap.xml: forsíða, flipar og ein síða á hverja götu með a.m.k. 3 sölur (/gata/<postnr>/<gata>).
+sitemap.xml: forsíða, flipar, ársyfirlit (/arid/<ár>/) og ein síða á hverja götu með a.m.k. 3 sölur (/gata/<postnr>/<gata>).
 Eignasíður (/eign/<fastanúmer>) eru ekki taldar upp: leitarvélar finna þær gegnum tenglana á götusíðunum.
 
 Les kaupskrána með opinbera lyklinum (sama og vefurinn, úr api.js). Keyrsla úr rót geymslunnar:
@@ -60,6 +60,8 @@ for teg in TEGUNDIR:
     print(f'{teg}: {sum(gotur.values())} sölur samtals, {len(gotur)} götur')
 
 slodir = ['/'] + [f'/{f}' for f in FLIPAR]
+slodir += [f'/arid/{m.parent.name}/' for m in sorted(ROT.glob('arid/*/index.html'))]
+fastar = len(slodir)
 slodir += [f"/gata/{p}/{urllib.parse.quote(g)}" for (p, g), n in sorted(gotur.items()) if n >= MIN_SOLUR]
 
 xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -67,4 +69,4 @@ xml += [f'  <url><loc>{escape(VEFUR + s)}</loc></url>' for s in slodir]
 xml.append('</urlset>')
 (ROT / 'sitemap.xml').write_text('\n'.join(xml) + '\n', encoding='utf-8')
 (ROT / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {VEFUR}/sitemap.xml\n', encoding='utf-8')
-print(f'sitemap.xml: {len(slodir)} slóðir ({len(slodir) - len(FLIPAR) - 1} götur með ≥{MIN_SOLUR} sölur)')
+print(f'sitemap.xml: {len(slodir)} slóðir ({len(slodir) - fastar} götur með ≥{MIN_SOLUR} sölur)')

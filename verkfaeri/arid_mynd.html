@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!--
+  Deilingarmynd (og:image, 1200×630) fyrir ársyfirlitið /arid/<ár>/. Tölurnar koma úr arid_mynd.json, sem arid.py skrifar.
+  Endurgera:  1) python3 verkfaeri/arid.py 2026
+              2) python3 verkfaeri/vista_mynd.py   og opna http://localhost:8002/verkfaeri/arid_mynd.html?vista=/vista/arid/2026
+              3) python3 verkfaeri/arid.py 2026    (setur nýtt ?v á slóð myndarinnar)
+  Án ?vista sést myndin á skjánum en vistast ekki.
+-->
+<html lang="is">
+<head>
+<meta charset="UTF-8">
+<title>Deilingarmynd ársins</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;800&display=block" rel="stylesheet">
+<style>body { margin: 0; background: #888; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c" width="1200" height="630"></canvas>
+<script>
+(async () => {
+  const d = await (await fetch('/verkfaeri/arid_mynd.json', { cache: 'no-store' })).json();
+  await document.fonts.load('800 84px "Schibsted Grotesk"', 'Fasteignaárið'); await document.fonts.load('500 30px "Schibsted Grotesk"', 'raunvirði');
+  await document.fonts.ready;
+  const c = document.getElementById('c'), g = c.getContext('2d'), W = 1200, B = 630;
+  g.fillStyle = '#F2F4F1'; g.fillRect(0, 0, W, B);
+
+  // Fjallið: fermetraverð á föstu verðlagi, hver hæðarlína er 100 þ.kr
+  const HAED = 175, topp = Math.max(...d.raun), x = i => i * W / (d.raun.length - 1), y = v => B - v / topp * HAED;
+  const slod = () => { g.beginPath(); d.raun.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); };
+  g.save(); slod(); g.lineTo(W, B); g.lineTo(0, B); g.closePath(); g.fillStyle = '#F7EEE6'; g.fill(); g.clip();
+  g.strokeStyle = 'rgba(184,101,42,.55)'; g.lineWidth = 1.5;
+  for (let v = 100; v < topp; v += 100) { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(W, y(v)); g.stroke(); }
+  g.restore(); slod(); g.strokeStyle = '#B8652A'; g.lineWidth = 5; g.lineJoin = 'round'; g.stroke();
+
+  // Merkið (sama og í haus síðunnar)
+  g.save(); g.translate(72, 52); g.scale(44 / 32, 44 / 32); g.strokeStyle = '#1C2B33'; g.lineWidth = 1.6;
+  [['M3 24c4-1 6-6 10-7s6 3 9 2 5-5 7-7', 1], ['M3 28c4-1 7-4 11-4.5s6 2.5 9 1.5 5-3 6-4', .55], ['M3 20c4-2 5-9 10-11s7 5 10 3 4-5 6-7', .55]]
+    .forEach(([p, a]) => { g.globalAlpha = a; g.stroke(new Path2D(p)); });
+  g.restore();
+  const texti = (t, X, Y, letur, litur, bil = 0) => { g.font = `${letur} "Schibsted Grotesk"`; g.letterSpacing = bil + 'px'; g.fillStyle = litur; g.fillText(t, X, Y); };
+  texti('Fasteignavaktin', 130, 85, '800 30px', '#1C2B33', -.3);
+  texti(`Fasteignaárið ${d.ar}`, 68, 212, '800 100px', '#1C2B33', -3);
+  texti('Íbúðir á höfuðborgarsvæðinu', 72, 262, '500 30px', '#56656B');
+  d.tolur.forEach(([tala, lysing], i) => {
+    const X = 72 + i * 360;
+    texti(tala, X - 3, 374, '800 84px', '#1C2B33', -2.4);
+    texti(lysing, X, 414, '500 30px', '#56656B');
+  });
+
+  const vista = new URLSearchParams(location.search).get('vista');
+  if (!vista) return;
+  const png = await new Promise(r => c.toBlob(r, 'image/png'));
+  const svar = await fetch(vista, { method: 'POST', body: png });
+  document.title = `vistad:${svar.status}:${png.size}`;
+})();
+</script>
+</body>
+</html>

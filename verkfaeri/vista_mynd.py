@@ -1,12 +1,14 @@
-"""Lítill vefþjónn til að endurgera deilimynd.png úr verkfaeri/deilimynd.html.
+"""Lítill vefþjónn til að endurgera deilingarmyndirnar úr verkfaeri/deilimynd.html og verkfaeri/arid_mynd.html.
 
 Keyra úr rót geymslunnar:  python3 verkfaeri/vista_mynd.py   (hlustar á localhost:8002)
 Opna svo í vafra:          http://localhost:8002/verkfaeri/deilimynd.html?vista=/vista
-Síðan teiknar myndina á canvas og sendir PNG með POST á /vista, sem vistar hana sem deilimynd.png.
-Þjónar aðeins localhost og skrifar aðeins þessa einu skrá.
+      eða (ársyfirlitið)   http://localhost:8002/verkfaeri/arid_mynd.html?vista=/vista/arid/2026
+Síðan teiknar myndina á canvas og sendir PNG með POST á /vista, sem vistar hana sem deilimynd.png
+(eða arid/<ár>/deilimynd.png). Þjónar aðeins localhost og skrifar engar aðrar skrár.
 """
 import http.server
 import pathlib
+import re
 
 ROT = pathlib.Path(__file__).resolve().parent.parent
 MARK = ROT / 'deilimynd.png'
@@ -17,17 +19,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(ROT), **kw)
 
     def do_POST(self):
-        if self.path != '/vista':
+        ar = re.fullmatch(r'/vista/arid/(20[0-9]{2})', self.path)
+        mark = ROT / 'arid' / ar.group(1) / 'deilimynd.png' if ar else MARK
+        if (self.path != '/vista' and not ar) or not mark.parent.is_dir():
             self.send_error(404)
             return
         gogn = self.rfile.read(int(self.headers.get('Content-Length', 0)))
         if not gogn.startswith(b'\x89PNG'):
             self.send_error(400, 'Ekki PNG')
             return
-        MARK.write_bytes(gogn)
+        mark.write_bytes(gogn)
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(f'Vistað: {MARK.name}, {len(gogn)} bæti'.encode())
+        self.wfile.write(f'Vistað: {mark.relative_to(ROT)}, {len(gogn)} bæti'.encode())
 
 
 if __name__ == '__main__':

@@ -13,6 +13,7 @@
   <url><loc>https://sumar.silfran.com/hvalfjardarsveit</loc></url>
   <url><loc>https://sumar.silfran.com/markadshiti</loc></url>
   <url><loc>https://sumar.silfran.com/verdmat</loc></url>
+  <url><loc>https://sumar.silfran.com/arid/2026/</loc></url>
   <url><loc>https://sumar.silfran.com/gata/101/A%C3%B0alstr%C3%A6ti</loc></url>
   <url><loc>https://sumar.silfran.com/gata/101/Bakkast%C3%ADgur</loc></url>
   <url><loc>https://sumar.silfran.com/gata/101/Baldursgata</loc></url>
@@ -1018,6 +1019,7 @@
   <url><loc>https://sumar.silfran.com/gata/203/Arak%C3%B3r</loc></url>
   <url><loc>https://sumar.silfran.com/gata/203/Asparhvarf</loc></url>
   <url><loc>https://sumar.silfran.com/gata/203/Austurk%C3%B3r</loc></url>
+  <url><loc>https://sumar.silfran.com/gata/203/Au%C3%B0nuk%C3%B3r</loc></url>
   <url><loc>https://sumar.silfran.com/gata/203/A%C3%B0al%C3%BEing</loc></url>
   <url><loc>https://sumar.silfran.com/gata/203/Baugak%C3%B3r</loc></url>
   <url><loc>https://sumar.silfran.com/gata/203/Bo%C3%B0a%C3%BEing</loc></url>
@@ -2316,6 +2318,7 @@
   <url><loc>https://sumar.silfran.com/gata/370/Borgarbraut</loc></url>
   <url><loc>https://sumar.silfran.com/gata/370/B%C3%BA%C3%B0arbraut</loc></url>
   <url><loc>https://sumar.silfran.com/gata/370/Dalbraut</loc></url>
+  <url><loc>https://sumar.silfran.com/gata/370/Fj%C3%B3sar</loc></url>
   <url><loc>https://sumar.silfran.com/gata/370/L%C3%A6kjarhvammur</loc></url>
   <url><loc>https://sumar.silfran.com/gata/370/Mi%C3%B0braut</loc></url>
   <url><loc>https://sumar.silfran.com/gata/370/Stekkjarhvammur</loc></url>
@@ -2560,6 +2563,7 @@
   <url><loc>https://sumar.silfran.com/gata/550/Kvistahl%C3%AD%C3%B0</loc></url>
   <url><loc>https://sumar.silfran.com/gata/550/Laugat%C3%BAn</loc></url>
   <url><loc>https://sumar.silfran.com/gata/550/Lindargata</loc></url>
+  <url><loc>https://sumar.silfran.com/gata/550/Nest%C3%BAn</loc></url>
   <url><loc>https://sumar.silfran.com/gata/550/Raftahl%C3%AD%C3%B0</loc></url>
   <url><loc>https://sumar.silfran.com/gata/550/R%C3%A1narst%C3%ADgur</loc></url>
   <url><loc>https://sumar.silfran.com/gata/550/Skagfir%C3%B0ingabraut</loc></url>
@@ -2899,6 +2903,7 @@
   <url><loc>https://sumar.silfran.com/gata/605/%C3%9E%C3%B3rusta%C3%B0ir</loc></url>
   <url><loc>https://sumar.silfran.com/gata/606/Bakkat%C3%BAn</loc></url>
   <url><loc>https://sumar.silfran.com/gata/606/Eyrargata</loc></url>
+  <url><loc>https://sumar.silfran.com/gata/606/Geldings%C3%A1%20l%C3%B3%C3%B0</loc></url>
   <url><loc>https://sumar.silfran.com/gata/606/Geldings%C3%A1%20l%C3%B3%C3%B0%20nr.</loc></url>
   <url><loc>https://sumar.silfran.com/gata/606/Hei%C3%B0arbygg%C3%B0</loc></url>
   <url><loc>https://sumar.silfran.com/gata/606/Kotabygg%C3%B0</loc></url>
@@ -3168,6 +3173,7 @@
   <url><loc>https://sumar.silfran.com/gata/710/R%C3%A1nargata</loc></url>
   <url><loc>https://sumar.silfran.com/gata/710/T%C3%BAngata</loc></url>
   <url><loc>https://sumar.silfran.com/gata/710/Vesturvegur</loc></url>
+  <url><loc>https://sumar.silfran.com/gata/710/%C3%81rbakki</loc></url>
   <url><loc>https://sumar.silfran.com/gata/710/%C3%81rst%C3%ADgur</loc></url>
   <url><loc>https://sumar.silfran.com/gata/720/Sm%C3%A1ragrund</loc></url>
   <url><loc>https://sumar.silfran.com/gata/730/Austurvegur</loc></url>
@@ -3470,6 +3476,7 @@
   <url><loc>https://sumar.silfran.com/gata/800/%C3%81lftarimi</loc></url>
   <url><loc>https://sumar.silfran.com/gata/800/%C3%81rbakki</loc></url>
   <url><loc>https://sumar.silfran.com/gata/800/%C3%81rt%C3%BAn</loc></url>
+  <url><loc>https://sumar.silfran.com/gata/800/%C3%81sland</loc></url>
   <url><loc>https://sumar.silfran.com/gata/800/%C3%81stj%C3%B6rn</loc></url>
   <url><loc>https://sumar.silfran.com/gata/800/%C3%9Athagi</loc></url>
   <url><loc>https://sumar.silfran.com/gata/800/%C3%9Erastarimi</loc></url>
@@ -3642,6 +3649,7 @@
   <url><loc>https://sumar.silfran.com/gata/805/%C3%81sborgir</loc></url>
   <url><loc>https://sumar.silfran.com/gata/805/%C3%81sgar%C3%B0sl%C3%A6kur</loc></url>
   <url><loc>https://sumar.silfran.com/gata/805/%C3%81shvammar</loc></url>
+  <url><loc>https://sumar.silfran.com/gata/805/%C3%93%C3%B0insst%C3%ADgur</loc></url>
   <url><loc>https://sumar.silfran.com/gata/805/%C3%96ldubygg%C3%B0</loc></url>
   <url><loc>https://sumar.silfran.com/gata/805/%C3%96ndver%C3%B0arnes</loc></url>
   <url><loc>https://sumar.silfran.com/gata/805/%C3%9Eerneyjarsund</loc></url>
