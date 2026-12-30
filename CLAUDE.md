@@ -80,6 +80,7 @@ Eftir breytingar á JS/CSS: bæta `?v=N` við script/link tags í `index.html` t
 - `onothaefur_samningur` — geymt sem string, nota `neq.1` ekki `is.null`
 - `einflm` í kaupskrá er stærðin við söluna. Hafi eign stækkað síðan fer nýja stærðin í töfluna `eign_staerd` (fastnum, einflm), sem `saga_eignar` og `eignir_a_heimilisfangi` lesa; ekki breyta sölufærslunni
 - Outlier filter alltaf: `einflm > 0 && kaupverd/einflm < 2000 && kaupverd/einflm > 10`
+- **Lóðakaup:** sumarhús með kaupverð undir 30% af `fasteignamat` (mat við söluna) er líklega aðeins kaup á lóðinni og fer ekki í verð né fjölda sala. Vanti matið helst salan. Sama regla á þremur stöðum: `kLodakaup` í app.js, `sia` í `verkfaeri/skyrsla.py` og föllin í `migrations/2026-12-30_lodakaup.sql`. Ný samantekt á sumarhúsum þarf hana líka
 - **Nýjar töflur/samantektir í `public` (frá 30. okt. 2026):** Supabase gefur ekki lengur sjálfkrafa aðgang. Sama migration þarf `grant select on public.X to anon;` (ef síðan les hana) og `grant select, insert, update, delete on public.X to service_role;` (ef n8n skrifar). Annars „permission denied“. Föll: `grant execute` eins og áður. Á líka við ef tafla er felld og búin til aftur
 - **Ekki sækja nýja skráarslóð (`?v=N`) fyrr en hún er komin í loftið** – Cloudflare geymir svarið í 30 daga (`immutable`)
 

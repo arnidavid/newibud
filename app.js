@@ -82,6 +82,9 @@ const SUMAR = {
     col: { c: '#3572A8', tx: '#22507A', fill: '#E5EEF6', fill2: '#9DBDDA' }
   }
 };
+// Lóðakaup: leigjandi kaupir lóðina undir húsinu og salan skráist á húsið, á broti af fasteignamati þess. Það er ekki
+// verð á sumarhúsi og fer ekki í meðaltöl. Sama regla er í Supabase (migrations/2026-12-30_lodakaup.sql) og verkfaeri/skyrsla.py
+const kLodakaup = (kaupverd, mat) => mat > 0 && kaupverd < 0.3 * mat;
 // ---- Sumarhúsaflipinn (kortastefna); KS.sv = valið svæði ----
 const KS = { sv: 'sumar', rows: [], real: false };
 const ksS = () => SUMAR[KS.sv];
@@ -822,7 +825,7 @@ function loadSumarData(sv = 'sumar') {
       return [
       // Ónothæfir samningar (gjafir, innan fjölskyldu o.þ.h.) skekkja meðaltöl – t.d. 2 m.kr. bústaður í Fitjahlíð 2022.
       // Síað hér svo flipinn og forsíðan fái sömu tölur.
-      { ...k, data: k.data ? k.data.filter(r => r.onothaefur_samningur !== '1') : k.data }, ls
+      { ...k, data: k.data ? k.data.filter(r => r.onothaefur_samningur !== '1' && !kLodakaup(r.kaupverd, r.fasteignamat)) : k.data }, ls
     ]; });
   }
   return _sumarData[sv];
@@ -865,7 +868,7 @@ function ksSamanburdur() {
     document.getElementById('ks-sam-intro').textContent =
       `Síðustu 12 mánuðir, til ${fmtDagLangt(til)}. Fermetraverð er meðaltal eins og í grafinu að ofan; 5 ár ber saman við sömu 12 mánuði fyrir fimm árum, `
       + `og „raun“ er breytingin umfram almennt verðlag (verðlag hækkaði um ${vnvR ? Math.round((vnvR - 1) * 100) : '—'}% á sama tíma). `
-      + 'Verð / mat er miðgildi eldri húsa. '
+      + 'Verð / mat er miðgildi eldri húsa. Sölum undir 30% af fasteignamati er sleppt, því þá er líklega aðeins verið að kaupa lóðina. '
       + (synaMat ? `Mat ${matAr} er miðgildi breytingar fasteignamats sumarhúsa á svæðinu um áramótin. ` : '')
       + 'Á sölu sýnir fjölda og miðgildi daga frá fyrstu auglýsingu. '
       + 'Fáar sölur eru á hverju svæði: breyting á einu ári er oft innan skekkjumarka, sem eru víða ±10–30%.';
@@ -1762,7 +1765,9 @@ async function vmSaga(fastnum, data = null) {
   if (seq !== VM.sseq) return;                                  // önnur eign valin á meðan
   if (!data?.eign) { box.hidden = true; return; }
   box.hidden = false;
-  const e = data.eign, S = data.solur || [], Hv = data.hverfi || [];
+  const e = data.eign, Hv = data.hverfi || [];
+  const lod = x => e.tegund === 'Sumarhús' && kLodakaup(x.kaupverd, x.mat);   // sýnd í töflunni, en ekki í samantekt og grafi
+  const S = (data.solur || []).filter(x => !lod(x));
   const teg = VM_TEG_THGF[e.tegund] || 'eignum';
   const hvLast = kLastYearN(Hv), hvBy = Object.fromEntries(Hv.filter(h => h.ar <= hvLast).map(h => [h.ar, Number(h.fm)]));
   const ar = d => new Date(d).getFullYear();
@@ -1801,10 +1806,10 @@ async function vmSaga(fastnum, data = null) {
       aria: `Fermetraverð eignarinnar við hverja sölu borið saman við meðalverð á ${teg} í ${e.postnr}: ${pts.map(p => `${ar(p.t)} ${fmtInt(p.v)}`).join(', ')} þúsund krónur á fermetra.` });
 
   // Tafla: nýjasta sala efst
-  document.getElementById('vm-saga').innerHTML = S.slice().reverse().map(x => `<tr>
-      <th scope="row" style="text-align:left;font-weight:500">${fmtDagAr(x.dags)}</th>
+  document.getElementById('vm-saga').innerHTML = (data.solur || []).slice().reverse().map(x => `<tr>
+      <th scope="row" style="text-align:left;font-weight:500">${fmtDagAr(x.dags)}${lod(x) ? '<span class="k-sub" style="display:block;font-weight:400">líklega kaup á lóð</span>' : ''}</th>
       <td class="r" style="font-weight:700">${fmtMkr(x.kaupverd)}</td>
-      <td class="r">${x.fm ? fmtInt(x.fm) : '–'}</td>
+      <td class="r">${x.fm && !lod(x) ? fmtInt(x.fm) : '–'}</td>
       <td class="r" style="color:var(--k-muted)">${x.mat ? Math.round(x.kaupverd / x.mat * 100) + '%' : '–'}</td>
     </tr>`).join('') || '<tr><td colspan="4" class="k-sub">Engar sölur á markaðsverði síðan 2006.</td></tr>';
 
@@ -2056,10 +2061,10 @@ async function kgOpen(postnr, gata) {
   // Allar sölur (nýjast fyrst); heimilisfang → eignasíða
   const S = d.solur || [];
   $('kg-solur').innerHTML = S.map(x => `<tr>
-      <th scope="row" style="text-align:left;font-weight:600"><a href="/eign/${x.fastnum}">${vmEsc(x.heimilisfang)}</a><span class="k-sub" style="display:block;font-weight:400">${vmEsc(VM_TEG[x.tegund]?.[0] || x.tegund)}, ${vmM2(x.einflm)}</span></th>
+      <th scope="row" style="text-align:left;font-weight:600"><a href="/eign/${x.fastnum}">${vmEsc(x.heimilisfang)}</a><span class="k-sub" style="display:block;font-weight:400">${vmEsc(VM_TEG[x.tegund]?.[0] || x.tegund)}, ${vmM2(x.einflm)}${x.lod ? ', líklega kaup á lóð' : ''}</span></th>
       <td style="color:var(--k-muted)">${fmtDagAr(x.dags)}</td>
       <td class="r" style="font-weight:700">${fmtMkr(x.kaupverd)}</td>
-      <td class="r">${fmtInt(x.fm)}</td></tr>`).join('');
+      <td class="r">${x.lod ? '–' : fmtInt(x.fm)}</td></tr>`).join('');
   kMore($('kg-solur-more'), [...$('kg-solur').querySelectorAll('tr')], 15, 'sölur');
   $('kg-solur-sub').textContent = d.n > S.length ? `${fmtInt(S.length)} nýjustu af ${fmtInt(d.n)}` : '';
 }

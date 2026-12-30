@@ -64,13 +64,15 @@ def solur(bil):
 
 
 def sia(allar):
-    """Sama síun og á síðunni: ónothæfir samningar út, fermetraverð 10–2.000 þ.kr"""
+    """Sama síun og á síðunni: ónothæfir samningar og lóðakaup sumarhúsa (kLodakaup í app.js) út, fermetraverð 10–2.000 þ.kr"""
     S = []
     for r in allar:
         if r['onothaefur_samningur'] == '1' or not (r['einflm'] or 0) > 0 or not (r['kaupverd'] or 0) > 500:
             continue
         r['fm'], r['ar'], r['man'] = r['kaupverd'] / r['einflm'], int(r['thinglystdags'][:4]), int(r['thinglystdags'][5:7])
         r['sumar'] = r['tegund'] == 'Sumarhús'
+        if r['sumar'] and r['kaupverd'] < .3 * (r['fasteignamat'] or 0):
+            continue
         if 10 < r['fm'] < 2000:
             S.append(r)
     return S
