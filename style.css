@@ -363,6 +363,20 @@ a.k-col:hover .k-col-t { text-decoration: underline; text-underline-offset: 4px;
   .k-tbl.ks-sam td:not(.c-v) { font-size: 15px; }
   .k-tbl.ks-sam td:not(.c-v)::before { content: attr(data-l); display: block; font-size: 12px; color: var(--k-muted); }
 }
+/* Spjaldtölva: níu dálkar þurfa 832 px, svo hér er þétt og löng svæðanöfn fara í tvær línur */
+@media (min-width: 641px) and (max-width: 920px) {
+  .ks-sam { font-size: 14px; }
+  .ks-sam th, .ks-sam td { padding-left: 5px; padding-right: 5px; }
+  .ks-sam thead th { white-space: normal; vertical-align: bottom; font-size: 12px; }
+  .ks-sam tbody .c-sv { white-space: normal; font-size: 15px; line-height: 1.3; padding-left: 22px; }
+  .ks-sam .c-sv i { width: 14px; margin: 0 8px 0 -22px; }
+  .ks-sam .c-sv .k-sub { margin-left: 0; }
+  .ks-sam tr.k-valid .c-sv { padding-left: 30px; }
+  .ks-sam .c-v { font-size: 19px; }
+  .ks-sam td { white-space: nowrap; }
+  .ks-sam td .k-sub { font-size: 12px; white-space: normal; }
+}
+@media (min-width: 720px) and (max-width: 920px) { .ks-sam td:last-child .k-sub { white-space: nowrap; } }
 
 /* ---- Höfuðborgarsvæðið (og síðar Skorradalur) ---- */
 /* Svæðaval efst í Svæði-flipanum (sama útlit og svæðaval Markaðshita) */
@@ -439,6 +453,9 @@ a.k-col:hover .k-col-t { text-decoration: underline; text-underline-offset: 4px;
 .k-lst a { font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 10px 0; }
 .k-lst[hidden], .k-tbl tr[hidden] { display: none !important; }
 .k-mob { display: none; }
+@media (min-width: 641px) and (max-width: 760px) {   /* annars er auglýsingalistinn breiðari en skjárinn */
+  .k-lst { grid-template-columns: minmax(0, 2fr) minmax(76px, 1fr) repeat(3, minmax(0, 1fr)) min-content; gap: 8px 12px; }
+}
 
 @media (max-width: 640px) {
   .k-titlerow { padding: 28px 0 18px; }
@@ -519,6 +536,11 @@ a.k-col:hover .k-col-t { text-decoration: underline; text-underline-offset: 4px;
   /* Fjögur eða fleiri sýnileg svæði komast ekki í eina röð í síma → tvö í röð */
   #view-hiti .k-seg:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) { flex-wrap: wrap; }
   #view-hiti .k-seg:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) button { flex: 1 1 50%; }
+}
+/* Spjaldtölva: átta svæði komast ekki í eina línu */
+@media (min-width: 641px) and (max-width: 920px) {
+  #view-hiti .k-titlerow .k-seg { width: 100%; flex-wrap: wrap; }
+  #view-hiti .k-titlerow .k-seg button { flex: 1 1 24%; padding: 0 6px; }
 }
 
 /* ---- Verðmat ---- */

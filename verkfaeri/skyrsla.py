@@ -176,6 +176,7 @@ STILL = '''  .tabs a.tab-btn { text-decoration: none; display: inline-flex; alig
   .a-as { margin: 0 0 26px; } .a-as svg { height: 220px !important; }
   .a-pl { position: absolute; transform: translate(-50%, -165%); font-size: 15px; font-weight: 700; color: var(--k-hofud-tx); } .a-pl.h { transform: translate(-100%, 45%); }
   .a-lok { position: absolute; right: 0; transform: translateY(-100%); font-size: 13px; font-weight: 700; color: var(--k-hofud-tx); }
+  main { overflow-x: clip; }   /* snertiflötur síðasta punktsins nær út fyrir grafið og mátti ekki breikka síðuna */
   .a-hit { position: absolute; top: 0; bottom: 0; transform: translateX(-50%); }
   .a-hit::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--k-ink); opacity: 0; }
   .a-hit > span, .a-man em { position: absolute; z-index: 2; top: 8px; left: 50%; transform: translateX(-50%); padding: 8px 12px; background: var(--k-ink); color: var(--k-paper); font-size: 13px; font-style: normal; line-height: 1.45; white-space: nowrap; pointer-events: none; opacity: 0; }
