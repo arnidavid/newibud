@@ -1676,7 +1676,8 @@ function vmPickUnit(i, saga = null) {
 async function vmOpenFastnum(fastnum) {
   const box = document.getElementById('vm-results');
   box.innerHTML = '<p class="vm-help">Sæki eign…</p>';
-  const { data } = await API.rpc('saga_eignar', { p_fastnum: fastnum });
+  const { data, error } = await API.rpc('saga_eignar', { p_fastnum: fastnum });
+  if (error) { box.innerHTML = '<p class="vm-help">Ekki tókst að sækja eignina. Reyndu aftur síðar.</p>'; return; }   // ekki noindex, sjá kSetRobots
   const e = data?.eign;
   if (!e) { kSetRobots(true); box.innerHTML = '<p class="vm-help">Eignin fannst ekki. Leitaðu eftir heimilisfangi.</p>'; return; }
   vmSetMode('addr');
@@ -1988,8 +1989,9 @@ async function kgOpen(postnr, gata) {
   ['kg-graf', 'kg-solur', 'kg-asolu'].forEach(id => { $(id).innerHTML = ''; });
   $('kg-graf').innerHTML = '<div class="ldw"><div class="ldr"></div>Sæki sölur…</div>';
   document.querySelectorAll('#kg-kpis .k-kv').forEach(el => { el.textContent = '—'; });
-  const { data: d } = await API.rpc('gata_yfirlit', { p_postnr: postnr, p_gata: gata });
+  const { data: d, error } = await API.rpc('gata_yfirlit', { p_postnr: postnr, p_gata: gata });
   if (seq !== kgSeq) return;
+  if (error) { $('kg-graf').innerHTML = '<p class="k-sub">Ekki tókst að sækja sölur í götunni. Reyndu aftur síðar.</p>'; return; }   // ekki noindex, sjá kSetRobots
   if (!d || !d.n) { kSetRobots(true); $('kg-graf').innerHTML = `<p class="k-sub">Engar sölur fundust í ${vmEsc(gata)}, ${postnr}.</p>`; return; }
   document.title = `${d.gata}, ${postnr} – Fasteignavaktin`;
   kSetCanonical(kGataSlod(postnr, d.gata));
@@ -2176,6 +2178,8 @@ function kSetCanonical(slod) {
   c.href = url;
   o.content = url;
 }
+// Aðeins noindex þegar svar barst og eignin/gatan er sannarlega ekki til. Ef kallið mistekst má ALDREI setja noindex:
+// frá 21. til 30. des. 2026 duttu 726 góðar síður út hjá Google af því að gagnakall mistókst þegar það las þær.
 function kSetRobots(noindex) {
   let m = document.head.querySelector('meta[name="robots"]');
   if (noindex) {
