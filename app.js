@@ -1537,7 +1537,7 @@ const VM_TEG = { 'Fjölbýli': ['Íbúð', 'íbúðir í fjölbýli'], 'Sérbýl
 // Þágufall fleirtölu: „meðalverð á íbúðum í fjölbýli í 101“
 const VM_TEG_THGF = { 'Fjölbýli': 'íbúðum í fjölbýli', 'Sérbýli': 'sérbýlum', 'Einbýli': 'einbýlishúsum', 'Sumarhús': 'sumarhúsum' };
 const vmKannVerdmat = (tegund, postnr) => tegund === 'Sumarhús' || (!!VM_TEG[tegund] && VM_POSTNR.some(a => a[0] === postnr));
-const VM = { mode: 'addr', addr: null, units: [], unit: null, qseq: 0, cseq: 0, ready: false };
+const VM = { mode: 'addr', addr: null, units: [], unit: null, adeinsEin: false, qseq: 0, cseq: 0, ready: false };
 // Nefnifall eintölu fyrir haus eignasíðu, og kyn (íbúð er byggð, hús er byggt)
 const VM_TEG_NF = { 'Fjölbýli': ['Íbúð í fjölbýli', 'byggð'], 'Sérbýli': ['Sérbýli', 'byggt'], 'Einbýli': ['Einbýlishús', 'byggt'], 'Sumarhús': ['Sumarhús', 'byggt'] };
 
@@ -1545,7 +1545,7 @@ const VM_TEG_NF = { 'Fjölbýli': ['Íbúð í fjölbýli', 'byggð'], 'Sérbýl
 // „Leita að annarri eign“ skilar leitinni (með fyrri niðurstöðum) og slóðinni /verdmat.
 function vmEignHaus(u) {
   const view = document.getElementById('view-verdmat');
-  if (!u) { delete view.dataset.eign; document.getElementById('vm-eign-hd').hidden = true; return; }
+  if (!u) { delete view.dataset.eign; document.getElementById('vm-eign-hd').hidden = true; vmAllarEignir(); return; }
   const [nf, byggd] = VM_TEG_NF[u.tegund] || ['Eign', 'byggð'];
   const gata = kGataAfHeimilisfangi(VM.addr.h);
   document.getElementById('vm-eign-h1').textContent = VM.addr.h;
@@ -1599,8 +1599,8 @@ function vmSetMode(mode) {
 async function vmSearch(q) {
   const box = document.getElementById('vm-results');
   q = q.split(',')[0].trim();
-  if (q.length < 3) { box.innerHTML = ''; return; }
   const seq = ++VM.qseq;
+  if (q.length < 3) { box.innerHTML = ''; return; }
   const { data: rows } = await API.rpc('leita_eign', { p_q: q });
   if (seq !== VM.qseq) return;                                   // nýrri leit komin af stað
   if (!rows) { box.innerHTML = '<p class="vm-help">Ekki tókst að leita. Reyndu aftur síðar.</p>'; return; }
@@ -1618,18 +1618,42 @@ async function vmSearch(q) {
     </button></li>`).join('') + '</ul>';
 }
 
+const vmRada = l => l.sort((a, b) => a.einflm - b.einflm || a.fasteignamat - b.fasteignamat);   // minnstu fyrst
+// Eignir á heimilisfangi (null ef kallið mistekst)
+async function vmSaekjaEignir(h, p) {
+  const { data: units } = await API.rpc('eignir_a_heimilisfangi', { p_heimilisfang: h, p_postnr: p });
+  return units && vmRada(units);
+}
+
 async function vmPickAddr(h, p) {
   const box = document.getElementById('vm-results');
   document.getElementById('vm-q').value = h;
   box.innerHTML = '<p class="vm-help">Sæki eignir…</p>';
   ++VM.qseq;                                                    // hunsa eldri leitarniðurstöður
-  const { data: units } = await API.rpc('eignir_a_heimilisfangi', { p_heimilisfang: h, p_postnr: p });
+  const units = await vmSaekjaEignir(h, p);
   if (!units?.length) { box.innerHTML = '<p class="vm-help">Ekki tókst að sækja eignir. Reyndu aftur síðar.</p>'; return; }
-  units.sort((a, b) => a.einflm - b.einflm || a.fasteignamat - b.fasteignamat);
   VM.addr = { h, p };
   VM.units = units;
+  VM.unit = null;                                               // engin valin enn á nýja heimilisfanginu
+  VM.adeinsEin = false;
   vmRenderUnits();
   if (units.length === 1) vmPickUnit(0);
+}
+
+// Eign sem opnuð er eftir fastanúmeri (/eign/…) er ein í listanum. Hinar í húsinu eru sóttar þegar leitin birtist,
+// ekki fyrr: flestir gestir (og leitarvélar) skoða aðeins eignina sjálfa.
+async function vmAllarEignir() {
+  if (!VM.adeinsEin) return;
+  VM.adeinsEin = false;
+  const box = document.getElementById('vm-results'), ein = VM.units, seq = VM.qseq;
+  box.innerHTML = '<p class="vm-help">Sæki eignir…</p>';
+  const units = await vmSaekjaEignir(VM.addr.h, VM.addr.p);
+  if (VM.units !== ein || VM.qseq !== seq) return;              // annað valið eða leitað á meðan
+  if (!units) { VM.adeinsEin = true; box.innerHTML = '<p class="vm-help">Ekki tókst að sækja eignir. Reyndu aftur síðar.</p>'; return; }
+  const opin = u => u.fastnum === ein[0].fastnum;
+  VM.units = units.some(opin) ? units : vmRada([...units, ...ein]);   // listinn sleppir eignum án fasteignamats
+  VM.unit = VM.units.findIndex(opin);
+  vmRenderUnits();
 }
 
 function vmRenderUnits() {
@@ -1686,6 +1710,7 @@ async function vmOpenFastnum(fastnum) {
   VM.addr = { h: e.heimilisfang, p: e.postnr };
   VM.units = [{ fastnum: e.fastnum, tegund: e.tegund, einflm: Number(e.einflm), byggar: e.byggar,
                 fasteignamat: e.fasteignamat, fasteignamat_2027: e.fasteignamat_2027 }];
+  VM.adeinsEin = true;                                          // sjá vmAllarEignir
   vmPickUnit(0, data);
 }
 
@@ -2100,7 +2125,8 @@ function showView(view, { push = true } = {}) {
 
   kSetRobots(false);
   const gataM = view === 'gata' ? location.pathname.match(/^\/gata\/(\d{3})\/(.+?)\/?$/) : null;
-  const eignM = view === 'verdmat' ? location.pathname.match(/^\/eign\/F?(\d{7})\/?$/) : null;
+  // push = smellt á „Verðmat“ (valmynd eða forsíða): þá opnast leitin, þótt slóðin sé enn á eigninni sem var opin
+  const eignM = view === 'verdmat' && !push ? location.pathname.match(/^\/eign\/F?(\d{7})\/?$/) : null;
   let gataNafn = null;
   if (gataM) {
     gataNafn = gataM[2]; try { gataNafn = decodeURIComponent(gataNafn); } catch {}
