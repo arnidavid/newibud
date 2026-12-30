@@ -1569,6 +1569,7 @@ const vmEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 // Auglýsingatengill úr söfnurum: aðeins http(s), og hreinsaður fyrir href="…" (annars null)
 const kHref = u => /^https?:\/\//i.test(String(u ?? '').trim()) ? vmEsc(String(u).trim()) : null;
 const vmPct = r => (r * 100).toFixed(1).replace('.', ',') + '%';
+const eintala = n => n % 10 === 1 && n % 100 !== 11;   // 1, 21, 41 … sala/eign; 11 sölur
 const vmM2 = m => String(Math.round(m * 10) / 10).replace('.', ',') + ' m²';
 const vmPostTxt = p => { const x = VM_POSTNR.find(a => a[0] === p); return p + (x ? ' ' + x[1] : ''); };
 
@@ -1613,7 +1614,7 @@ async function vmSearch(q) {
     </a></li>`).join('') + rows.map(r =>
     `<li><button type="button" class="vm-opt vm-addr-btn" data-h="${vmEsc(r.heimilisfang)}" data-p="${r.postnr}">
       <span class="vm-opt-main">${vmEsc(r.heimilisfang)}, ${vmEsc(vmPostTxt(r.postnr))}</span>
-      <span class="vm-opt-side">${r.eignir} ${r.eignir === 1 ? 'eign' : 'eignir'}</span>
+      <span class="vm-opt-side">${r.eignir} ${eintala(r.eignir) ? 'eign' : 'eignir'}</span>
     </button></li>`).join('') + '</ul>';
 }
 
@@ -1635,7 +1636,7 @@ function vmRenderUnits() {
   const { h, p } = VM.addr;
   const n = VM.units.length;
   document.getElementById('vm-results').innerHTML =
-    `<p class="vm-help vm-help-dk">${n === 1 ? '1 eign' : n + ' eignir'} fundust á ${vmEsc(h)}, ${vmEsc(vmPostTxt(p))}${n > 1 ? ' – veldu þína:' : ''}</p>
+    `<p class="vm-help vm-help-dk">${n} ${eintala(n) ? 'eign fannst' : 'eignir fundust'} á ${vmEsc(h)}, ${vmEsc(vmPostTxt(p))}${n > 1 ? ' – veldu þína:' : ''}</p>
      <ul class="vm-list">` + VM.units.map((u, i) =>
     `<li><button type="button" class="vm-opt vm-unit-btn" data-i="${i}" aria-pressed="${VM.unit === i}">
       <span class="vm-opt-txt">
@@ -1997,7 +1998,6 @@ async function kgOpen(postnr, gata) {
   kSetCanonical(kGataSlod(postnr, d.gata));
   $('kg-h1').textContent = d.gata;
   const teg = d.flokkur === 'sumar' ? 'sumarhúsum' : 'íbúðarhúsnæði';
-  const eintala = n => n % 10 === 1 && n % 100 !== 11;   // 1, 21, 41 … sala/eign; 11 sölur
   const pnTxt = vmPostTxt(postnr) === String(postnr) ? `Póstnúmer ${postnr}` : vmPostTxt(postnr);
   $('kg-sub').textContent = `${pnTxt}. ${fmtInt(d.n)} ${eintala(d.n) ? 'sala' : 'sölur'} á ${fmtInt(d.eignir)} ${eintala(d.eignir) ? 'eign' : 'eignum'} síðan 2006${d.flokkur === 'sumar' ? ' (sumarhús)' : ''}.`;
 
