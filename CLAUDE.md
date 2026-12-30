@@ -19,7 +19,7 @@ Icelandic real estate dashboard for the Skorradalssvæðið area (postal code 31
 ## Architecture
 
 - `index.html` — layout and Chart.js canvases, script tags með `?v=N` cache-busters. Slóðir á skrár byrja á `/` (síðan er líka þjónuð á /gata/101/…)
-- **Slóðir:** `/`, `/hofud`, `/skorradalur` … (`VIEW_HASH`), `/eign/<fastanúmer>`, `/gata/<postnr>/<gata>`. nginx skilar index.html fyrir þær (`verkfaeri/nginx_slodir.conf`); gamlar `#`-slóðir eru fluttar í app.js. Nýr flipi = bæta í `VIEW_HASH`, `verkfaeri/nginx_slodir.conf` (+ á VPS), `verkfaeri/thjonn.py` og `verkfaeri/sitemap.py`
+- **Slóðir:** `/`, `/hofud`, `/skorradalur` … (`VIEW_HASH`), `/eign/<fastanúmer>`, `/gata/<postnr>/<gata>`. nginx skilar index.html fyrir þær (`verkfaeri/nginx_slodir.conf`); gamlar `#`-slóðir eru fluttar í app.js. Nýr flipi = bæta í `VIEW_HASH`, `verkfaeri/nginx_slodir.conf`, `verkfaeri/thjonn.py` og `verkfaeri/sitemap.py`; á VPS bætir `verkfaeri/setja_titla.sh` slóðinni sjálfkrafa við (les `VIEW_HASH`)
 - `sitemap.xml`, `robots.txt` — búið til með `python3 verkfaeri/sitemap.py` (götur með ≥3 sölur); keyra aftur öðru hvoru
 - **Ársyfirlit** `/arid/<ár>/` — tilbúin HTML-síða með tölunum í (engin köll í gagnagrunn), búin til með `python3 verkfaeri/arid.py 2026`; nginx þjónar möppunni `arid/` beint. Aldrei breyta `arid/<ár>/index.html` í höndunum. Skriftan stoppar ef setning á síðunni á ekki lengur við um gögnin (`krafa`). Deilingarmynd: `verkfaeri/arid_mynd.html`. Keyra `arid.py` aftur ef `?v` á style.css hækkar
 - **Mánaðarskýrsla** `/manudur/<ár>-<mán>/` – sama aðferð: `python3 verkfaeri/manudur.py 2026-11`, eftir 10. næsta mánaðar. Setningarnar semur skriftan eftir tölunum og hún uppfærir líka tengilinn á forsíðunni. Deilingarmynd: `verkfaeri/arid_mynd.html?gogn=manudur_mynd`, keyra svo skriftuna aftur og `sitemap.py`. Hún stoppar ef mánuðurinn er ekki allur þinglýstur eða mat tveggja ára er í bland. Útlit og hjálparföll beggja skýrslna eru í `verkfaeri/skyrsla.py`
@@ -66,6 +66,7 @@ Eftir breytingar á JS/CSS: bæta `?v=N` við script/link tags í `index.html` t
 ## Key Concepts
 
 - `POSTNR = 311` — Skorradalssvæðið postal code
+- `SUMAR` í app.js — sumarhúsasvæðin sjö. `postnr` er eitt póstnúmer eða listi (`kPnr`), t.d. Eyjafjörður og Þingeyjarsveit 600–607 og Rangárvallasýsla 850–861
 - `HVERFI` — list of neighbourhoods within the area (Fitjahlíð, Dagverðarnes, Vatnsendahlíð, etc.)
 - `VNV` — Icelandic CPI values by year, used for real price calculations
 - **Líðandi ár:** nota `kLastYear(by)` / `kLastYearN(rows)`, aldrei hæsta ártalið beint – fyrri hluta árs sýnir síðan síðasta heila ár þar til nógu margar sölur eru komnar (`kArNog`)

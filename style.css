@@ -213,6 +213,8 @@ main { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; paddin
 #view-sumar[data-svaedi="blaskogar"] { --k-skorr: var(--k-blask); --k-skorr-tx: var(--k-blask-tx); --k-skorr-fill: var(--k-blask-fill); }
 #view-sumar[data-svaedi="kjos"] { --k-skorr: #B4532F; --k-skorr-tx: #87391D; --k-skorr-fill: #F6E9E3; }
 #view-sumar[data-svaedi="hvalfj"] { --k-skorr: #3572A8; --k-skorr-tx: #22507A; --k-skorr-fill: #E5EEF6; }
+#view-sumar[data-svaedi="eyjafj"] { --k-skorr: #5E3F9E; --k-skorr-tx: #47307A; --k-skorr-fill: #EDE9F5; }
+#view-sumar[data-svaedi="rang"] { --k-skorr: #7D2E5C; --k-skorr-tx: #5F2146; --k-skorr-fill: #F4E8EF; }
 
 /* ---- Haus ---- */
 .site-hd { border-bottom: 1px solid var(--k-rule); background: var(--k-paper); color: var(--k-ink); }
@@ -355,9 +357,9 @@ a.k-col:hover .k-col-t { text-decoration: underline; text-underline-offset: 4px;
 @media (max-width: 640px) {
   .k-tbl.ks-sam tbody tr { grid-template-columns: repeat(3, 1fr); gap: 10px 12px; padding: 14px 0; }
   .k-tbl.ks-sam tr.k-valid { padding: 14px 10px; }
-  .k-tbl.ks-sam tr.k-valid .c-sv { padding-left: 0 !important; }
-  .k-tbl.ks-sam .c-sv { grid-column: 1 / 3; align-self: center; }
-  .k-tbl.ks-sam .c-sv .k-sub { display: inline; margin-left: 8px; }
+  .k-tbl.ks-sam tbody .c-sv { grid-column: 1 / 3; align-self: center; white-space: normal; line-height: 1.3; padding-left: 34px !important; }   /* langt nafn fer í tvær línur */
+  .k-tbl.ks-sam .c-sv i { margin-left: -34px; }
+  .k-tbl.ks-sam .c-sv .k-sub { display: inline; margin-left: 8px; white-space: nowrap; }
   .k-tbl.ks-sam .c-v { grid-column: 3; grid-row: 1; text-align: right; font-size: 20px; }
   .k-tbl.ks-sam .c-v::after { content: " þ.kr/m²"; font-size: 12px; font-weight: 400; color: var(--k-muted); letter-spacing: 0; }
   .k-tbl.ks-sam td:not(.c-v) { font-size: 15px; }
@@ -383,6 +385,8 @@ a.k-col:hover .k-col-t { text-decoration: underline; text-underline-offset: 4px;
 .kh-seg { margin-top: 32px; flex-wrap: wrap; }
 #view-hofud .kh-seg button[aria-pressed="true"] { background: var(--k-hofud-tx); }
 #view-sumar .kh-seg button[aria-pressed="true"] { background: var(--k-skorr-tx); }
+/* Sjö sumarhúsasvæði komast ekki í eina röð á spjaldtölvu: fjögur + þrjú */
+@media (min-width: 641px) and (max-width: 1080px) { .ks-seg { display: flex; } .ks-seg button { flex: 1 1 22%; } }
 @media (max-width: 640px) {
   .kh-seg { margin-top: 20px; }
   .kh-seg button { flex: 1 1 auto; }

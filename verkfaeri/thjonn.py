@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROT = Path(__file__).resolve().parent.parent
 VEFUR = 'https://sumar.silfran.com'
-FLIPAR = r'(?:hofud|akureyri|reykjanesbaer|selfoss|akranes|skorradalur|grimsnes|blaskogabyggd|kjos|hvalfjardarsveit|markadshiti|verdmat)'
+FLIPAR = r'(?:hofud|akureyri|reykjanesbaer|selfoss|akranes|skorradalur|grimsnes|blaskogabyggd|kjos|hvalfjardarsveit|eyjafjordur|rangarvallasysla|markadshiti|verdmat)'
 SIDUR = re.compile(rf'^/(?:eign/[0-9]{{7}}|gata/[0-9]{{3}}/[^/]+|{FLIPAR})$')
 CANON = re.compile(rf'^(/|/{FLIPAR}|/eign/[0-9]{{7}}|/gata/[0-9]{{3}}/[^/?]+)$')
 
