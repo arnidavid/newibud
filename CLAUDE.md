@@ -83,6 +83,7 @@ Eftir breytingar á JS/CSS: bæta `?v=N` við script/link tags í `index.html` t
 - Outlier filter alltaf: `einflm > 0 && kaupverd/einflm < 2000 && kaupverd/einflm > 10`
 - **Lóðakaup:** sumarhús með kaupverð undir 30% af `fasteignamat` (mat við söluna) er líklega aðeins kaup á lóðinni og fer ekki í verð né fjölda sala. Vanti matið helst salan. Sama regla á þremur stöðum: `kLodakaup` í app.js, `sia` í `verkfaeri/skyrsla.py` og föllin í `migrations/2026-12-30_lodakaup.sql`. Ný samantekt á sumarhúsum þarf hana líka
 - **Nýjar töflur/samantektir í `public` (frá 30. okt. 2026):** Supabase gefur ekki lengur sjálfkrafa aðgang. Sama migration þarf `grant select on public.X to anon;` (ef síðan les hana) og `grant select, insert, update, delete on public.X to service_role;` (ef n8n skrifar). Annars „permission denied“. Föll: `grant execute` eins og áður. Á líka við ef tafla er felld og búin til aftur
+- **Tilbúið svar forsíðunnar:** `forsida_yfirlit` les svarið úr `tilbuin_svor`, sem er reiknað kl. 03:50 (`uppfaera_tilbuin_svor`). Útreikningurinn er í `forsida_yfirlit_reikna` – breyta þar, aldrei í `forsida_yfirlit`. Eftir breytingu á gögnum eða útreikningi: `select public.uppfaera_tilbuin_svor();`. Ef svæðalistum forsíðunnar í app.js er breytt finnst svarið ekki og síðan reiknar á staðnum (rétt en hægt) – þá þarf nýja línu í töfluna, sjá `migrations/2026-12-30_forsida_tilbuin.sql`
 - **Ekki sækja nýja skráarslóð (`?v=N`) fyrr en hún er komin í loftið** – Cloudflare geymir svarið í 30 daga (`immutable`)
 
 ## API Module (`API.*`)
