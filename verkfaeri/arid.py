@@ -10,91 +10,31 @@ breyta þar. Keyra aftur þegar síðustu sölur ársins eru komnar (um miðjan 
 Setningarnar á síðunni eru skrifaðar fyrir árið 2026. Hver fullyrðing er sannreynd með krafa(…): standist hún ekki
 lengur þegar tölurnar uppfærast hættir skriftan við og segir hvaða setningu þarf að endurskrifa.
 """
-import hashlib
-import html
 import json
 import re
-import statistics
 import sys
-import time
-import urllib.parse
-import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-ROT = Path(__file__).resolve().parent.parent
-VEFUR = 'https://sumar.silfran.com'
+sys.dont_write_bytecode = True
+from skyrsla import *   # svæðin, gagnasókn, snið og umgjörð (sameiginlegt með manudur.py)
+
 AR = int(sys.argv[1]) if len(sys.argv) > 1 else 2026
 FYRRA = AR - 1
-api = (ROT / 'api.js').read_text(encoding='utf-8')
-app = (ROT / 'app.js').read_text(encoding='utf-8')
-index = (ROT / 'index.html').read_text(encoding='utf-8')
-BASE = re.search(r"BASE_URL = '([^']+)'", api).group(1)
-KEY = re.search(r"ANON_KEY = '([^']+)'", api).group(1)
-IBUDIR = ['Fjölbýli', 'Sérbýli', 'Einbýli']
-MAN = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember']
-MAN_ST = ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des']
-
-# Svæðin eins og í SVAEDI og SUMAR í app.js: lykill, nafn, slóð, staðarorð, litir
-SVAEDI = [('hofud', 'Höfuðborgarsvæðið', 'hofud', '--k-hofud'), ('akureyri', 'Akureyri', 'akureyri', '--k-aku'),
-          ('reykjanesbaer', 'Reykjanesbær', 'reykjanesbaer', '--k-rnb'), ('selfoss', 'Selfoss', 'selfoss', '--k-sel'),
-          ('akranes', 'Akranes', 'akranes', '--k-akr')]
-SUMAR = [(805, 'Grímsnes', 'grimsnes', '--k-grim'), (806, 'Bláskógabyggð', 'blaskogabyggd', '--k-blask'),
-         (311, 'Skorradalur og nágrenni', 'skorradalur', '--k-skorr')]
 
 
 # ---------------------------------------------------------------- gögn
-def opna(slod, body=None):
-    req = urllib.request.Request(f'{BASE}/{slod}', data=json.dumps(body).encode() if body is not None else None,
-                                 headers={'apikey': KEY, 'Authorization': f'Bearer {KEY}', 'Content-Type': 'application/json'})
-    for tilraun in range(4):
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.load(r)
-        except Exception as e:                       # tímamörk undir álagi → reyna aftur
-            if tilraun == 3:
-                raise
-            print(f'  endurtilraun ({e})')
-            time.sleep(2 + tilraun * 3)
-
-
-def solur(bil):
-    tegund, fra, til = bil
-    ut, sidasta = [], None                           # id er uuid → síða eftir síðu raðað á id
-    while True:
-        q = [('select', 'id,heimilisfang,gata,postnr,tegund,kaupverd,einflm,byggar,thinglystdags,fasteignamat_gildandi,fastnum,onothaefur_samningur'),
-             ('tegund', f'eq.{tegund}'), ('thinglystdags', f'gte.{fra}'), ('thinglystdags', f'lt.{til}'), ('order', 'id'), ('limit', 1000)]
-        if sidasta:
-            q.append(('id', f'gt.{sidasta}'))
-        d = opna('kaupskra?' + urllib.parse.urlencode(q))
-        ut += d
-        if len(d) < 1000:
-            return ut
-        sidasta = d[-1]['id']
-
-
 fjordungar = [('01-01', '04-01'), ('04-01', '07-01'), ('07-01', '10-01'), ('10-01', None)]
 bil = [(t, f'{y}-{a}', f'{y}-{b}' if b else f'{y + 1}-01-01') for t in IBUDIR + ['Sumarhús'] for y in (FYRRA, AR) for a, b in fjordungar]
 with ThreadPoolExecutor(4) as ex:
     allar = [r for hluti in ex.map(solur, bil) for r in hluti]
 
-# Sama síun og á síðunni: ónothæfir samningar út, fermetraverð 10–2.000 þ.kr
-S = []
-for r in allar:
-    if r['onothaefur_samningur'] == '1' or not (r['einflm'] or 0) > 0 or not (r['kaupverd'] or 0) > 500:
-        continue
-    r['fm'], r['ar'], r['man'] = r['kaupverd'] / r['einflm'], int(r['thinglystdags'][:4]), int(r['thinglystdags'][5:7])
-    r['sumar'] = r['tegund'] == 'Sumarhús'
-    if 10 < r['fm'] < 2000:
-        S.append(r)
+S = sia(allar)
 TIL = max(r['thinglystdags'] for r in S)             # síðasta skráða sala ársins
 til_dag, til_man = int(TIL[8:]), int(TIL[5:7])
 HEILT = TIL[5:] >= '12-29'                           # árið telst komið þegar sölur milli jóla og nýárs eru skráðar
 TIL_TXT = f'{til_dag}. {MAN[til_man - 1]}'
 
-postnr = {k: [int(x) for x in re.search(rf"^  {k}: \{{.*?allt: \[([^\]]+)\]", app, re.S | re.M).group(1).split(',')] for k, *_ in SVAEDI}
-nofn = {int(p): n for p, n in re.findall(r"\[(\d{3}), '([^']+)'\]", re.search(r'const VM_POSTNR = \[(.*?)\n\];', app, re.S).group(1))}
 yfirlit = opna('rpc/forsida_yfirlit', {'p_ibud': postnr, 'p_sumar': {'grimsnes': 805}})
 saga = {k: {a['ar']: a['sum_fm'] / a['n_fm'] for a in v['ar'] if a['n_fm']} for k, v in yfirlit.items()}
 vnv = {v['ar']: float(v['vnv']) for v in opna('vnv_ar?select=ar,vnv')}
@@ -102,25 +42,9 @@ hiti = opna(f'markadshiti?select=timabil,n,yfir_asettu&svaedi=eq.hofud&gerd=eq.m
 
 
 # ---------------------------------------------------------------- útreikningar
-def krafa(satt, setning):
-    if not satt:
-        sys.exit(f'HÆTT VIÐ: þessi setning á ekki lengur við um gögnin og þarf að endurskrifa í arid.py:\n  {setning}\nEngu var breytt.')
-
-
 def velja(ar, sumar=False, pn=None, sami_timi=False):
     return [r for r in S if r['ar'] == ar and r['sumar'] == sumar and (pn is None or r['postnr'] in pn)
             and (not sami_timi or r['thinglystdags'][5:] <= TIL[5:])]
-
-
-pct = lambda b, a: (b / a - 1) * 100
-midg = statistics.median
-medal_fm = lambda l: statistics.mean(r['fm'] for r in l)
-
-
-def mathlutfall(l):
-    """Söluverð / gildandi fasteignamat eldri eigna: sama mælistika bæði árin, óháð stærð og gerð þess sem seldist"""
-    v = [(r['kaupverd'] / r['fasteignamat_gildandi']) for r in l if (r['fasteignamat_gildandi'] or 0) > 0 and r['byggar'] and r['byggar'] < FYRRA - 2]
-    return [x for x in v if .5 < x < 2]
 
 
 verdlag = pct(vnv[AR], vnv[FYRRA])
@@ -140,7 +64,7 @@ fra_toppi = pct(raun[AR], raun[topp_ar])
 hverfi = []
 for p in sorted(set().union(*postnr.values())):
     a, b = velja(FYRRA, pn=[p]), velja(AR, pn=[p])
-    ha, hb = mathlutfall(a), mathlutfall(b)
+    ha, hb = mathlutfall(a, FYRRA - 2), mathlutfall(b, FYRRA - 2)
     if min(len(a), len(b)) >= 100 and min(len(ha), len(hb)) >= 60:
         sv = next(s for s in SVAEDI if p in postnr[s[0]])
         hverfi.append(dict(p=p, br=pct(midg(hb), midg(ha)), litur=sv[3], sv=sv[0]))
@@ -168,7 +92,7 @@ dyrastar, seldar = sorted(gotur, key=lambda g: -g[3])[:8], sorted(gotur, key=lam
 
 land26, land25, land25u = velja(AR, True), velja(FYRRA, True), velja(FYRRA, True, sami_timi=True)
 land_fm, land_n = pct(medal_fm(land26), medal_fm(land25)), pct(len(land26), len(land25u))
-land_leidr = pct(midg(mathlutfall(land26)), midg(mathlutfall(land25)))
+land_leidr = pct(midg(mathlutfall(land26, FYRRA - 2)), midg(mathlutfall(land25, FYRRA - 2)))
 sumar = [dict(nafn=n, slod=s, litur=l, p=p, a=velja(FYRRA, True, [p], True), b=velja(AR, True, [p])) for p, n, s, l in SUMAR]
 
 hrein = [r for r in allar if r['thinglystdags'][:4] == str(AR) and r['onothaefur_samningur'] != '1' and (r['einflm'] or 0) > 0]
@@ -177,20 +101,6 @@ met = [('Dýrasta íbúðin', dyrust(lambda r: r['tegund'] == 'Fjölbýli' and r
        ('Dýrasta einbýlishúsið', dyrust(lambda r: r['tegund'] == 'Einbýli')),
        ('Dýrasta sumarhúsið', dyrust(lambda r: r['tegund'] == 'Sumarhús'))]
 
-
-# ---------------------------------------------------------------- snið
-e = html.escape
-tala = lambda n: f'{round(n):,}'.replace(',', '.')
-auka = lambda v: f'{v:.1f}'.replace('.', ',')
-merki = lambda v: '+' if round(v) > 0 else '−' if round(v) < 0 else '±'
-breyt = lambda v: f'{merki(v)}{abs(round(v))}%'
-breyt1 = lambda v: ('+' if v >= .05 else '−' if v <= -.05 else '±') + auka(abs(v)) + '%'
-STADUR = {'Reykjavík': 'Reykjavík', 'Garðabær': 'Garðabæ', 'Hafnarfjörður': 'Hafnarfirði', 'Selfoss': 'Selfossi', 'Akranes': 'Akranesi',
-          'Kópavogur': 'Kópavogi', 'Mosfellsbær': 'Mosfellsbæ', 'Seltjarnarnes': 'Seltjarnarnesi', 'Reykjanesbær': 'Reykjanesbæ'}
-baer = lambda p: re.sub(r'\s*\(.*\)$', '', nofn[p])
-i_stad = lambda p: f'{p} {STADUR.get(baer(p), baer(p))}'
-og = lambda l: l[0] if len(l) == 1 else ', '.join(l[:-1]) + ' og ' + l[-1]
-gata_slod = lambda p, g: f'/gata/{p}/{urllib.parse.quote(g)}'
 
 # Fullyrðingarnar í textanum
 krafa(0 < H['br'] < verdlag, 'Íbúðaverð á höfuðborgarsvæðinu hækkaði, en minna en verðlag.')
@@ -213,12 +123,6 @@ krafa(len({p for p, *_ in seldar[:3]}) == 1, 'Þrjár mest seldu göturnar eru a
 
 
 # ---------------------------------------------------------------- myndir
-def reitir(punktar):
-    """Ósýnilegir reitir yfir línuriti: tölurnar birtast þegar bent er á punkt eða ýtt á hann í síma"""
-    n = len(punktar)
-    return ''.join(f'<span class="a-hit{" v" if i < n / 3 else " h" if i >= n * 2 / 3 else ""}" style="left:{l};width:calc((100% - var(--gut)) / {n - 1})"><span>{t}</span></span>' for i, (l, t) in enumerate(punktar))
-
-
 def fjall():
     ar, W, B = sorted(raun), 1000, 300
     top = -(-(max(raun.values()) + 60) // 100) * 100
@@ -294,138 +198,12 @@ met_listi = ''.join(f'''<div><dt>{t}</dt><dd class="k-kv">{r['kaupverd'] / 1000:
 
 # ---------------------------------------------------------------- síðan
 mappa = ROT / 'arid' / str(AR)
-mynd = mappa / 'deilimynd.png'
-mynd_v = hashlib.sha1(mynd.read_bytes()).hexdigest()[:8] if mynd.exists() else '0'
 slod = f'{VEFUR}/arid/{AR}/'
 titill = f'Fasteignaárið {AR} í tölum'
 lysing = (f'Íbúðaverð á höfuðborgarsvæðinu hækkaði um {round(H["br"])}% en verðlag um {round(verdlag)}%. Sölum fækkaði um {abs(round(H["nbr"]))}%. '
           f'Hverfin, dýrustu göturnar og sumarhúsin árið {AR}.')
 stadur_timi = '' if HEILT else f' Tölurnar ná til {TIL_TXT}.'
-merkid = re.search(r'<svg class="brand-mark".*?</svg>', index, re.S).group(0)
-stilar = re.search(r'/style\.css\?v=\d+', index).group(0)
-letur = re.search(r'<link rel="preconnect".*?rel="stylesheet">', index, re.S).group(0)
-kpi = lambda dt, kv, ks: f'<div><dt>{dt}</dt><dd class="k-kv">{kv}</dd><dd class="k-ks">{ks}</dd></div>'
-
-sida = f'''<!DOCTYPE html>
-<!-- Búið til með verkfaeri/arid.py {AR} – ekki breyta hér -->
-<html lang="is">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{titill} – Fasteignavaktin</title>
-<meta name="description" content="{lysing}">
-<link rel="canonical" href="{slod}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#F2F4F1">
-<meta property="og:type" content="article">
-<meta property="og:site_name" content="Fasteignavaktin">
-<meta property="og:url" content="{slod}">
-<meta property="og:title" content="{titill}">
-<meta property="og:description" content="{lysing}">
-<meta property="og:image" content="{slod}deilimynd.png?v={mynd_v}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Fasteignaárið {AR} á höfuðborgarsvæðinu: fermetraverð {breyt(H['br'])}, að raunvirði {breyt(H['raun'])}, sölur {breyt(H['nbr'])}.">
-<meta property="og:locale" content="is_IS">
-<meta name="twitter:card" content="summary_large_image">
-<script defer data-domain="sumar.silfran.com" src="/js/script.js"></script>
-{letur}
-<link rel="stylesheet" href="{stilar}">
-<style>
-  .tabs a.tab-btn {{ text-decoration: none; display: inline-flex; align-items: center; }}
-  main {{ color: var(--k-ink); }}
-  .a-hero {{ padding: 40px 0 30px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 40px; }}
-  .a-hero .k-h1 {{ font-size: clamp(42px, 7vw, 76px); letter-spacing: -.03em; line-height: 1; margin-bottom: 18px; }}
-  .a-hero .k-lead {{ font-size: 20px; max-width: 720px; color: var(--k-ink); }}
-  .a-deila {{ font: inherit; font-size: 15px; font-weight: 700; min-height: 48px; padding: 0 20px; border: 1px solid var(--k-ink); background: var(--k-ink); color: var(--k-paper); cursor: pointer; }}
-  .a-deila:hover {{ background: #33454f; }}
-  .a-deila:focus-visible, main a:focus-visible {{ outline: 3px solid #2f5f8a; outline-offset: 2px; }}
-  .a-kpis {{ grid-template-columns: repeat(4, minmax(0, 1fr)); }}
-  .a-kpis-h {{ font-size: 14px; color: var(--k-muted); margin: 0 0 8px; }}
-  .a-sec {{ margin-top: 64px; color: var(--k-ink); }}
-  .a-sec h2 {{ font-size: 30px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; border-top: 2px solid var(--k-ink); padding-top: 16px; }}
-  .a-sec h3 {{ font-size: 18px; font-weight: 700; }}
-  .a-p {{ margin: 10px 0 22px; font-size: 17px; line-height: 1.55; max-width: 680px; }}
-  .a-smatt {{ margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--k-muted); max-width: 680px; }}
-  .a-sec .k-tall svg {{ height: clamp(220px, 34vw, 340px); }}
-  .a-skyr {{ display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; color: var(--k-muted); margin-bottom: 26px; }}
-  .a-skyr i {{ display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--k-hofud); margin-right: 8px; vertical-align: middle; }}
-  .a-skyr i.b {{ border-top: 2px dashed var(--k-ink); }} .a-skyr i.k {{ height: 12px; width: 12px; border: 0; background: var(--k-hofud); }} .a-skyr i.k2 {{ height: 12px; width: 12px; border: 0; background: #D3A583; }}
-  .a-tbl {{ width: 100%; border-collapse: collapse; font-size: 16px; }}
-  .a-tbl thead th {{ font-size: 13px; font-weight: 500; color: var(--k-muted); text-align: left; padding: 0 10px 8px; vertical-align: bottom; }}
-  .a-tbl thead th:first-child {{ font-weight: 500; }}
-  .a-tbl tbody tr {{ border-top: 1px solid var(--k-hair); }}
-  .a-tbl th, .a-tbl td {{ padding: 12px 10px; }} .a-tbl .r {{ text-align: right; }}
-  .a-tbl th:first-child {{ padding-left: 0; text-align: left; }} .a-tbl tbody th {{ font-weight: 700; }} .a-tbl td:last-child, .a-tbl th:last-child {{ padding-right: 0; }}
-  .a-n {{ display: flex; gap: 10px; }} .a-n i {{ flex: 0 0 18px; height: 4px; margin-top: .52em; }}
-  .a-tbl a {{ color: inherit; text-decoration: none; }} .a-tbl a:hover {{ text-decoration: underline; text-underline-offset: 3px; }}
-  .a-st {{ font-size: 24px; font-weight: 800; letter-spacing: -.4px; }}
-  .a-land {{ border-top: 1px solid var(--k-ink) !important; }}
-  .a-hv ol, .a-fm {{ list-style: none; }}
-  .a-hv li a, .a-hv .a-vnv, .a-fm li {{ display: grid; grid-template-columns: 170px 1fr 62px; align-items: center; gap: 14px; min-height: 28px; color: inherit; text-decoration: none; }}
-  .a-hv li a:hover .a-l {{ text-decoration: underline; text-underline-offset: 3px; }}
-  .a-l {{ font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .a-v {{ font-size: 15px; font-weight: 700; text-align: right; white-space: nowrap; }}
-  .a-t {{ position: relative; display: block; height: 100%; min-height: 28px; }}
-  .a-t i {{ position: absolute; top: 7px; height: 14px; }}
-  .a-hv .a-t::before, .a-hv .a-t::after {{ content: ""; position: absolute; top: 0; bottom: 0; }}
-  .a-hv .a-t::before {{ left: var(--nul); border-left: 1px solid var(--k-ink); }}
-  .a-hv .a-t::after {{ left: var(--vnv); border-left: 2px dashed var(--k-ink); }}
-  .a-vnv b {{ position: absolute; left: var(--vnv); bottom: 6px; transform: translateX(-100%); padding-right: 10px; font-size: 14px; white-space: nowrap; }}
-  .a-vnv .a-t::before {{ display: none; }}
-  .a-fm {{ max-width: 760px; }} .a-fm li {{ min-height: 34px; }} .a-fm .a-t {{ min-height: 34px; }} .a-fm .a-t i {{ left: 0; top: 7px; height: 20px; }}
-  .a-two {{ display: grid; grid-template-columns: 1fr 1fr; gap: 40px 64px; }} .a-two > * {{ min-width: 0; }}
-  .a-two .a-p {{ font-size: 16px; }}
-  .a-man {{ display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; height: 244px; border-bottom: 0; }}
-  .a-man > div {{ position: relative; display: flex; align-items: flex-end; gap: 2px; height: 220px; border-bottom: 1px solid var(--k-ink); }}
-  .a-man i {{ flex: 1; background: #D3A583; }} .a-man i.nu {{ background: var(--k-hofud); }}
-  .a-man span {{ position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--k-muted); }}
-  .a-as {{ margin: 0 0 26px; }} .a-as svg {{ height: 220px !important; }}
-  .a-pl {{ position: absolute; transform: translate(-50%, -165%); font-size: 15px; font-weight: 700; color: var(--k-hofud-tx); }} .a-pl.h {{ transform: translate(-100%, 45%); }}
-  .a-lok {{ position: absolute; right: 0; transform: translateY(-100%); font-size: 13px; font-weight: 700; color: var(--k-hofud-tx); }}
-  .a-hit {{ position: absolute; top: 0; bottom: 0; transform: translateX(-50%); }}
-  .a-hit::before {{ content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--k-ink); opacity: 0; }}
-  .a-hit > span, .a-man em {{ position: absolute; z-index: 2; top: 8px; left: 50%; transform: translateX(-50%); padding: 8px 12px; background: var(--k-ink); color: var(--k-paper); font-size: 13px; font-style: normal; line-height: 1.45; white-space: nowrap; pointer-events: none; opacity: 0; }}
-  .a-hit.v > span, .a-man .v em {{ left: calc(50% + 8px); transform: none; }} .a-hit.h > span, .a-man .h em {{ left: auto; right: calc(50% + 8px); transform: none; }}
-  .k-tall .a-hit > span {{ top: auto; bottom: 12px; }}
-  .a-hit:hover::before {{ opacity: .5; }} .a-hit:hover > span, .a-man > div:hover em {{ opacity: 1; }}
-  .a-met {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
-  .a-met a {{ color: var(--k-ink); text-underline-offset: 3px; }}
-  .a-loka {{ margin-top: 64px; padding: 26px 0; border-top: 2px solid var(--k-ink); border-bottom: 1px solid var(--k-rule); display: flex; flex-wrap: wrap; gap: 14px 40px; align-items: center; justify-content: space-between; color: var(--k-ink); }}
-  .a-loka h2 {{ font-size: 26px; font-weight: 800; letter-spacing: -.4px; }} .a-loka p {{ margin-top: 4px; color: var(--k-muted); font-size: 15px; }}
-  .a-loka a {{ display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; background: var(--k-ink); color: var(--k-paper); font-size: 15px; font-weight: 700; text-decoration: none; }}
-  @media (max-width: 760px) {{
-    .a-hero .k-lead {{ font-size: 18px; }} .a-sec {{ margin-top: 48px; }} .a-sec h2 {{ font-size: 26px; }}
-    .a-kpis {{ grid-template-columns: 1fr 1fr; }} .a-kpis > div:first-child {{ grid-column: auto; }} .a-lok span {{ display: none; }} .a-met, .a-two {{ grid-template-columns: 1fr; }}
-    .a-hv li a, .a-hv .a-vnv, .a-fm li {{ grid-template-columns: 130px 1fr 50px; gap: 8px; }} .a-l, .a-v {{ font-size: 14px; }}
-    .a-man {{ gap: 4px; }} .a-man i {{ min-width: 0; }}
-    .a-tbl {{ font-size: 15px; }} .a-tbl th, .a-tbl td {{ padding: 11px 5px; }} .a-tbl thead th {{ font-size: 12px; padding: 0 5px 8px; }}
-    .a-n {{ gap: 6px; }} .a-n i {{ flex-basis: 10px; }} .a-st {{ font-size: 19px; }}
-    .a-sv .a-nh {{ display: none; }} .a-sv {{ font-size: 14px; }} .a-sv th, .a-sv td {{ padding-left: 3px; padding-right: 3px; }}
-  }}
-  @media (max-width: 350px) {{ .a-tbl, .a-sv {{ font-size: 13px; }} .a-tbl thead th {{ font-size: 11px; }} .a-n i {{ display: none; }} .a-tbl th, .a-tbl td {{ padding-left: 2px; padding-right: 2px; }} .a-st {{ font-size: 16px; }} }}
-</style>
-</head>
-<body>
-<header class="site-hd">
-  <div class="hd-in">
-    <a class="brand" href="/" aria-label="Fasteignavaktin – yfirlit">
-      {merkid}
-      <span class="brand-name">Fasteignavaktin</span>
-    </a>
-    <nav class="tabs" aria-label="Aðalvalmynd">
-      <a class="tab-btn" href="/">Yfirlit</a>
-      <a class="tab-btn" href="/hofud">Svæði</a>
-      <a class="tab-btn" href="/skorradalur">Sumarhús</a>
-      <a class="tab-btn" href="/markadshiti">Markaðshiti</a>
-      <a class="tab-btn" href="/verdmat">Verðmat</a>
-    </nav>
-  </div>
-</header>
-
-<main>
-  <div class="a-hero">
+efni = f'''  <div class="a-hero">
     <div>
       <h1 class="k-h1">Fasteignaárið {AR}</h1>
       <p class="k-lead">Íbúðaverð á höfuðborgarsvæðinu hækkaði um {round(H['br'])}% en verðlag um {round(verdlag)}%. Sölum fækkaði á öllum svæðum og færri eignir seldust á ásettu verði eða hærra. Á Akureyri hækkaði verðið hins vegar umfram verðlag.{stadur_timi}</p>
@@ -523,37 +301,18 @@ sida = f'''<!DOCTYPE html>
     <a href="/verdmat">Reikna verðmat</a>
   </div>
 
-  <p class="a-smatt">Þinglýstar sölur til og með {TIL_TXT} {AR}. Fermetraverð er meðaltal ársins og íbúðir eru fjölbýli, sérbýli og einbýli. Samningar sem endurspegla ekki markaðsverð eru ekki taldir með.{'' if HEILT else f' Fjöldi sölna {FYRRA} miðast við sömu dagsetningu.'}</p>
-  <p class="k-uppruni">Byggir á upplýsingum frá HMS og Hagstofu Íslands.</p>
-</main>
-
-<script>
-(() => {{
-  const b = document.getElementById('a-deila'), url = '{slod}', txt = b.textContent;
-  if (!navigator.share && !navigator.clipboard) return;
-  b.hidden = false;
-  b.addEventListener('click', async () => {{
-    try {{
-      if (navigator.share) return await navigator.share({{ title: document.title, url }});
-      await navigator.clipboard.writeText(url);
-      b.textContent = 'Slóðin er afrituð';
-      setTimeout(() => {{ b.textContent = txt; }}, 2500);
-    }} catch {{ /* notandinn hætti við */ }}
-  }});
-}})();
-</script>
-</body>
-</html>
-'''
+  <p class="a-smatt">Þinglýstar sölur til og með {TIL_TXT} {AR}. Fermetraverð er meðaltal ársins og íbúðir eru fjölbýli, sérbýli og einbýli. Samningar sem endurspegla ekki markaðsverð eru ekki taldir með.{'' if HEILT else f' Fjöldi sölna {FYRRA} miðast við sömu dagsetningu.'}</p>'''
+html_sida = sida(f'verkfaeri/arid.py {AR}', slod, titill, lysing, mynd_slod(mappa, slod),
+                 f'Fasteignaárið {AR} á höfuðborgarsvæðinu: fermetraverð {breyt(H["br"])}, að raunvirði {breyt(H["raun"])}, sölur {breyt(H["nbr"])}.', efni)
 
 mappa.mkdir(parents=True, exist_ok=True)
-(mappa / 'index.html').write_text(sida, encoding='utf-8')
+(mappa / 'index.html').write_text(html_sida, encoding='utf-8')
 (ROT / 'verkfaeri' / 'arid_mynd.json').write_text(json.dumps({
     'ar': AR, 'raun': [round(raun[a]) for a in sorted(raun)],
     'tolur': [[breyt(H['br']), 'fermetraverð'], [breyt(H['raun']), 'að raunvirði'], [breyt(H['nbr']), 'seldar íbúðir']]},
     ensure_ascii=False) + '\n', encoding='utf-8')
-print(f'arid/{AR}/index.html: {len(sida) // 1024} KB, sölur til og með {TIL}{"" if HEILT else " (árið er ekki heilt)"}')
+print(f'arid/{AR}/index.html: {len(html_sida) // 1024} KB, sölur til og með {TIL}{"" if HEILT else " (árið er ekki heilt)"}')
 print(f'  höfuðborgarsvæðið {H["fm"]:.0f} ({breyt1(H["br"])}, raun {breyt1(H["raun"])}), sölur {H["n"]} ({breyt1(H["nbr"])}), verðlag {breyt1(verdlag)}')
 print(f'  sumarhús: sölur {breyt1(land_n)}, fm {breyt1(land_fm)}, miðað við mat {breyt1(land_leidr)}')
-if not mynd.exists():
+if not (mappa / 'deilimynd.png').exists():
     print('  Deilingarmyndina vantar: sjá verkfaeri/arid_mynd.html')

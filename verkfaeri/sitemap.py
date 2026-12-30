@@ -1,6 +1,6 @@
 """Býr til sitemap.xml og robots.txt fyrir leitarvélar.
 
-sitemap.xml: forsíða, flipar, ársyfirlit (/arid/<ár>/) og ein síða á hverja götu með a.m.k. 3 sölur (/gata/<postnr>/<gata>).
+sitemap.xml: forsíða, flipar, ársyfirlit (/arid/<ár>/), mánaðarskýrslur (/manudur/<ár>-<mán>/) og ein síða á hverja götu með a.m.k. 3 sölur (/gata/<postnr>/<gata>).
 Eignasíður (/eign/<fastanúmer>) eru ekki taldar upp: leitarvélar finna þær gegnum tenglana á götusíðunum.
 
 Les kaupskrána með opinbera lyklinum (sama og vefurinn, úr api.js). Keyrsla úr rót geymslunnar:
@@ -60,7 +60,7 @@ for teg in TEGUNDIR:
     print(f'{teg}: {sum(gotur.values())} sölur samtals, {len(gotur)} götur')
 
 slodir = ['/'] + [f'/{f}' for f in FLIPAR]
-slodir += [f'/arid/{m.parent.name}/' for m in sorted(ROT.glob('arid/*/index.html'))]
+slodir += [f'/{skyrsla}/{m.parent.name}/' for skyrsla in ('arid', 'manudur') for m in sorted(ROT.glob(f'{skyrsla}/*/index.html'))]
 fastar = len(slodir)
 slodir += [f"/gata/{p}/{urllib.parse.quote(g)}" for (p, g), n in sorted(gotur.items()) if n >= MIN_SOLUR]
 

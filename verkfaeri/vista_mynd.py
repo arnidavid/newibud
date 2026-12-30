@@ -3,8 +3,9 @@
 Keyra úr rót geymslunnar:  python3 verkfaeri/vista_mynd.py   (hlustar á localhost:8002)
 Opna svo í vafra:          http://localhost:8002/verkfaeri/deilimynd.html?vista=/vista
       eða (ársyfirlitið)   http://localhost:8002/verkfaeri/arid_mynd.html?vista=/vista/arid/2026
+      eða (mánaðarskýrsla) http://localhost:8002/verkfaeri/arid_mynd.html?gogn=manudur_mynd&vista=/vista/manudur/2026-11
 Síðan teiknar myndina á canvas og sendir PNG með POST á /vista, sem vistar hana sem deilimynd.png
-(eða arid/<ár>/deilimynd.png). Þjónar aðeins localhost og skrifar engar aðrar skrár.
+(eða arid/<ár>/deilimynd.png, manudur/<ár>-<mán>/deilimynd.png). Þjónar aðeins localhost og skrifar engar aðrar skrár.
 """
 import http.server
 import pathlib
@@ -19,9 +20,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(ROT), **kw)
 
     def do_POST(self):
-        ar = re.fullmatch(r'/vista/arid/(20[0-9]{2})', self.path)
-        mark = ROT / 'arid' / ar.group(1) / 'deilimynd.png' if ar else MARK
-        if (self.path != '/vista' and not ar) or not mark.parent.is_dir():
+        skyrsla = re.fullmatch(r'/vista/(arid/20[0-9]{2}|manudur/20[0-9]{2}-[0-9]{2})', self.path)
+        mark = ROT / skyrsla.group(1) / 'deilimynd.png' if skyrsla else MARK
+        if (self.path != '/vista' and not skyrsla) or not mark.parent.is_dir():
             self.send_error(404)
             return
         gogn = self.rfile.read(int(self.headers.get('Content-Length', 0)))
