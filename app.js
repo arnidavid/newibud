@@ -1279,8 +1279,14 @@ const mhFmt = (v, key) => {
 };
 const mhAvg = arr => { const a = arr.filter(v => v != null).map(Number); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
 const mhYm  = d => String(d).slice(0, 7);
+const mhMan = yms => { const n = yms.map(ym => MAN_LANGT[Number(ym.slice(5)) - 1]);   // „september og október“
+  return n.length > 1 ? n.slice(0, -1).join(', ') + ' og ' + n[n.length - 1] : n[0] || ''; };
 const mhShift = (ym, months) => { const [y, m] = ym.split('-').map(Number); const t = y * 12 + (m - 1) + months;
   return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
+
+// Punktur á línu: örstutt strik með rúnnuðum enda, því <circle> klemmist saman þegar grafið er mjórra en viewBox (sími)
+const mhDot = (x, y, col, title) => [['#F2F4F1', 11], [col, 7]].map(([c, w], i) =>
+  `<path d="M${x} ${y}h.01" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" vector-effect="non-scaling-stroke">${i ? `<title>${title}</title>` : ''}</path>`).join('');
 
 // Sumarhúsasvæðin í Markaðshita (eftir hálfum árum); lyklarnir eru þeir sem n8n vistar í markadshiti.svaedi
 const MH_SUMAR = { skorr: SUMAR.sumar, grimsnes: SUMAR.grimsnes, blaskogar: SUMAR.blaskogar };
@@ -1300,17 +1306,24 @@ function mhCompute(svaedi) {
     const full = months.filter(r => mhYm(r.timabil) < curYm);       // aðeins heilir mánuðir
     const last = full.slice(-3).map(r => mhYm(r.timabil));
     const byYm = Object.fromEntries(months.map(r => [mhYm(r.timabil), r]));
-    const cur = {}, prev = {};
+    const cur = {}, prev = {}, manudir = {};
     for (const k of Object.keys(MH_METRICS)) {
-      cur[k]  = mhAvg(last.map(ym => byYm[ym]?.[k]));
-      prev[k] = mhAvg(last.map(ym => byYm[mhShift(ym, -12)]?.[k]));
+      // Tölu getur vantað í mánuð (t.d. dagar á sölu nóv. 2026). Þá eru sömu mánuðir bornir saman bæði árin og þeir
+      // nefndir við töluna; ef færri en tveir eru eftir er engin tala sýnd, því hún lýsti ekki tímabilinu.
+      const til = last.filter(ym => byYm[ym]?.[k] != null);
+      const adur = til.map(ym => byYm[mhShift(ym, -12)]?.[k]);
+      const nog = til.length >= Math.min(2, last.length);
+      cur[k]  = nog ? mhAvg(til.map(ym => byYm[ym][k])) : null;
+      prev[k] = nog && adur.every(v => v != null) ? mhAvg(adur) : null;
+      if (til.length < last.length) manudir[k] = nog ? mhMan(til) : '';
     }
     const [a, b] = [last[0], last[last.length - 1]].map(ym => MAN_LANGT[Number(ym.slice(5)) - 1]);
     const aramot = last[0].slice(0, 4) !== last[last.length - 1].slice(0, 4);   // t.d. nóv. 2026 til jan. 2027
     return {
-      cur, prev, keys: Object.keys(MH_METRICS), series: months, fullMonths: full,
+      cur, prev, manudir, keys: Object.keys(MH_METRICS), series: months, fullMonths: full,
       period: `Staðan núna – ${a}${aramot ? ' ' + last[0].slice(0, 4) : ''} til ${b} ${last[last.length - 1].slice(0, 4)}`,
-      refLabel: aramot ? 'Sama tíma árið áður' : 'Sama tíma ' + (Number(last[0].slice(0, 4)) - 1)
+      refLabel: aramot ? 'Sama tíma árið áður' : 'Sama tíma ' + (Number(last[0].slice(0, 4)) - 1),
+      refManudir: aramot ? 'sömu mánuðir árið áður' : 'sömu mánuðir ' + (Number(last[0].slice(0, 4)) - 1)
     };
   }
   // Sumarhúsasvæðin: síðasta heila hálfa ár borið saman við sama hálfa ár árið áður
@@ -1386,9 +1399,12 @@ function mhRender() {
     const m = MH_METRICS[k], ch = changes[k];
     const cls = ch.dir < 0 ? 'k-down' : ch.dir > 0 ? 'k-up' : '';
     // Breyting sýnd sem tala með formerki (hækkun/lækkun), litur segir kólnun/hlýnun
+    const man = c.manudir?.[k];   // undefined: allir mánuðir komnir; '': of fáir til að sýna tölu
+    const ref = man == null ? `${c.refLabel}: ${mhFmt(c.prev[k], k)}`
+      : man ? `Aðeins ${man}; ${c.refManudir}: ${mhFmt(c.prev[k], k)}` : 'Ekki nógu miklar upplýsingar fyrir tímabilið';
     return `<div><dt>${m.kpi}</dt>
       <dd class="k-kvrow"><b>${mhFmt(c.cur[k], k)}</b><span class="${cls}">${ch.text.replace('↑ ', '+').replace('↓ ', '−')}</span></dd>
-      <dd class="k-ks">${c.refLabel}: ${mhFmt(c.prev[k], k)}</dd></div>`;
+      <dd class="k-ks">${ref}</dd></div>`;
   });
   if (!isH && c.nuna) {
     cards.push(`<div><dt>Á sölu núna, tími á sölu</dt>
@@ -1419,23 +1435,26 @@ function mhRenderChart(c) {
     const all = [...a0, ...a1].filter(v => v != null), span = Math.max(...all) - Math.min(...all) || 1;
     const lo = Math.min(...all) - span * .25, hi = Math.max(...all) + span * .25;
     const x = i => +(i / 11 * W).toFixed(1), yv = v => +(H - (v - lo) / (hi - lo) * H).toFixed(1);
-    const path = a => a.map((v, i) => v == null ? null : [x(i), yv(v)]).filter(Boolean).map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+    // Línan rofnar þar sem mánuð vantar, svo hún gefi ekki í skyn gildi sem er ekki til
+    const path = a => a.map((v, i) => v == null ? '' : (i && a[i - 1] != null ? 'L' : 'M') + x(i) + ' ' + yv(v)).filter(Boolean).join(' ');
     const grid = [lo + (hi - lo) * .25, (lo + hi) / 2, lo + (hi - lo) * .75];
     svg = `${grid.map(g => `<line x1="0" x2="${W}" y1="${yv(g)}" y2="${yv(g)}" stroke="#D5DCDC" vector-effect="non-scaling-stroke"/>`).join('')}
       <path d="${path(a0)}" fill="none" stroke="#8B98A0" stroke-width="2" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>
       <path d="${path(a1)}" fill="none" stroke="#1C2B33" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-      ${a1.map((v, i) => v == null ? '' : `<circle cx="${x(i)}" cy="${yv(v)}" r="4" fill="#1C2B33" stroke="#F2F4F1" stroke-width="2" vector-effect="non-scaling-stroke"><title>${MAN_LANGT[i]} ${y1}: ${mhFmt(v, k)} (${y0}: ${mhFmt(a0[i], k)})</title></circle>`).join('')}`;
+      ${a1.map((v, i) => v == null ? '' : mhDot(x(i), yv(v), '#1C2B33', `${MAN_LANGT[i]} ${y1}: ${mhFmt(v, k)} (${y0}: ${mhFmt(a0[i], k)})`)).join('')}`;
     labels = grid.map(g => `<span class="k-yl" style="top:${pct(yv(g), H)}%;left:auto;right:0">${mhFmt(g, k)}</span>`).join('')
       + MAN_STUTT.map((l, i) => `<span class="k-xl${i % 3 ? ' mid' : ''}" style="left:${pct(x(i), W)}%">${l}</span>`).join('');
     legend = `<span><i style="border-top:2px dashed #8B98A0"></i>${y0}</span><span><i style="height:3px;background:#1C2B33"></i>${y1}</span>`;
     const both = a1.map((v, i) => v != null && a0[i] != null ? Math.sign(v - a0[i]) : null).filter(v => v != null);
     const lower = both.filter(v => v < 0).length;
     note = both.length ? `Í ${lower} af ${both.length} mánuðum ${y1} var gildið lægra en sama mánuð ${y0}.` : '';
+    const vantar = cur.map(r => mhYm(r.timabil)).filter(ym => ym.startsWith(y1) && by[ym] == null);
+    if (vantar.length) note += ` Upplýsingar vantar fyrir ${mhMan(vantar)} ${y1}.`;
     if (MH.svaedi !== 'hofud') {
       const ns = cur.map(r => r.n);
       note += ` Fáar sölur á mánuði (${Math.min(...ns)}–${Math.max(...ns)}), svo einstakir mánuðir sveiflast meira en á höfuðborgarsvæðinu.`;
     }
-    aria = `${m.label} eftir mánuðum ${y1} borið saman við ${y0}. ${y1}: ${a1.filter(v => v != null).map(v => mhFmt(v, k)).join(', ')}. Sömu mánuðir ${y0}: ${a0.slice(0, a1.filter(v => v != null).length).map(v => mhFmt(v, k)).join(', ')}.`;
+    aria = `${m.label} eftir mánuðum ${y1} borið saman við ${y0}. ${y1}: ${a1.filter(v => v != null).map(v => mhFmt(v, k)).join(', ')}. Sömu mánuðir ${y0}: ${a0.filter((v, i) => a1[i] != null).map(v => mhFmt(v, k)).join(', ')}.${vantar.length ? ` Upplýsingar vantar fyrir ${mhMan(vantar)} ${y1}.` : ''}`;
     rows = mon.map((mm, i) => ({ p: MAN_LANGT[i].replace(/^./, ch => ch.toUpperCase()), a: a1[i], b: a0[i] })).filter(r => r.a != null || r.b != null);
     document.getElementById('mh-table').innerHTML = `<div class="k-tblbox"><table class="k-tbl"><caption class="k-sub" style="text-align:left;padding-bottom:6px">${m.label} eftir mánuðum</caption>
       <thead><tr><th scope="col">Mánuður</th><th scope="col" class="r">${y1}</th><th scope="col" class="r">${y0}</th></tr></thead>
@@ -1451,9 +1470,9 @@ function mhRenderChart(c) {
     const grid = [lo + (hi - lo) * .25, (lo + hi) / 2, lo + (hi - lo) * .75];
     svg = `${grid.map(g => `<line x1="0" x2="${W}" y1="${yv(g)}" y2="${yv(g)}" stroke="#D5DCDC" vector-effect="non-scaling-stroke"/>`).join('')}
       <path d="${pts.map((p, i) => p.v == null ? null : [x(i), yv(p.v)]).filter(Boolean).map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ')}" fill="none" stroke="${S.col.c}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-      ${pts.map((p, i) => p.v == null ? '' : `<circle cx="${x(i)}" cy="${yv(p.v)}" r="4" fill="${S.col.c}" stroke="#F2F4F1" stroke-width="2" vector-effect="non-scaling-stroke"><title>${p.p}: ${mhFmt(p.v, k)} (${p.n} sölur)</title></circle>`).join('')}`;
+      ${pts.map((p, i) => p.v == null ? '' : mhDot(x(i), yv(p.v), S.col.c, `${p.p}: ${mhFmt(p.v, k)} (${p.n} sölur)`)).join('')}`;
     labels = grid.map(g => `<span class="k-yl" style="top:${pct(yv(g), H)}%;left:auto;right:0">${mhFmt(g, k)}</span>`).join('')
-      + pts.map((p, i) => `<span class="k-xl${i && i < n - 1 ? ' mid' : ''}" style="left:${pct(x(i), W)}%">${p.x}</span>`).join('');
+      + pts.map((p, i) => `<span class="k-xl${i && i < n - 1 ? ' mid' : ''}" style="left:${pct(x(i), W)}%;white-space:nowrap">${p.x}</span>`).join('');
     legend = `<span><i style="height:3px;background:${S.col.c}"></i>Sumarhús ${S.stadur}, eftir hálfum árum</span>`;
     note = `Fáar sölur (${Math.min(...pts.map(p => p.n))}–${Math.max(...pts.map(p => p.n))} á hverju tímabili), svo tölurnar sveiflast mikið milli tímabila.`;
     aria = `${m.label} eftir hálfum árum: ${pts.map(p => `${p.p} ${mhFmt(p.v, k)}`).join(', ')}.`;
