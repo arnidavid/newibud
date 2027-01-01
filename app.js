@@ -827,18 +827,15 @@ function loadSumarData(sv = 'sumar') {
   if (!_sumarData[sv]) {
     const pnr = kPnr(SUMAR[sv]);
     _sumarData[sv] = Promise.all([
-      API.getKaupskra({
-        select: 'heimilisfang,postnr,kaupverd,einflm,byggar,thinglystdags,onothaefur_samningur,fasteignamat,fasteignamat_gildandi,fastnum,heinum',
-        postnr: `in.(${pnr})`, tegund: 'eq.Sumarhús', kaupverd: 'gt.500', order: 'thinglystdags.asc'
-      }),
+      // Allar sölur svæðisins í einu kalli, elstu fyrst (áður 500 í senn, Grímsnes 4 köll í röð)
+      API.rpc('sumarhus_solur', { p_postnrs: pnr }),
       fetchAuglysingar(pnr, ['sumarhus'])
     ]).then(([k, ls]) => {
       // Misheppnuð sókn er ekki geymd: næsta kall (t.d. þegar farið er í flipann) reynir aftur
       if (k.error || !ls.length) delete _sumarData[sv];
       return [
-      // Ónothæfir samningar (gjafir, innan fjölskyldu o.þ.h.) skekkja meðaltöl – t.d. 2 m.kr. bústaður í Fitjahlíð 2022.
-      // Síað hér svo flipinn og forsíðan fái sömu tölur.
-      { ...k, data: k.data ? k.data.filter(r => r.onothaefur_samningur !== '1' && !kLodakaup(r.kaupverd, r.fasteignamat)) : k.data }, ls
+      // Ónothæfum samningum (gjöfum, innan fjölskyldu o.þ.h.) er sleppt í sumarhus_solur, lóðakaupum hér
+      { ...k, data: k.data ? k.data.filter(r => !kLodakaup(r.kaupverd, r.fasteignamat)) : k.data }, ls
     ]; });
   }
   return _sumarData[sv];
