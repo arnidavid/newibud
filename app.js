@@ -91,6 +91,11 @@ const SUMAR = {
     nafn: 'Rangárvallasýsla', postnr: [850, 851, 860, 861], pnrTxt: '850–861', stadur: 'í Rangárvallasýslu', i_txt: 'Rangárvallasýslu',
     lead: 'Sumarhús í Rangárvallasýslu, póstnúmerum 850–861, meðal annars í Landsveit, á Rangárvöllum og í Fljótshlíð.',
     col: { c: '#7D2E5C', tx: '#5F2146', fill: '#F4E8EF', fill2: '#D3A9C0' }
+  },
+  hreppar: {
+    nafn: 'Hreppar og Flói', postnr: [803, 804, 845, 846], pnrTxt: '803–804, 845–846', stadur: 'í Hreppum og Flóa', i_txt: 'Hreppum og Flóa',
+    lead: 'Sumarhús í Hreppum, á Skeiðum og í Flóa, póstnúmerum 803–804 og 845–846, meðal annars við Flúðir og í Gnúpverjahreppi.',
+    col: { c: '#4C7D2E', tx: '#35591F', fill: '#EBF2E5', fill2: '#B2CBA1' }
   }
 };
 const kPnr = S => [].concat(S.postnr), kPnrTxt = S => S.pnrTxt || String(S.postnr);
@@ -256,7 +261,9 @@ async function fetchAuglysingar(postnrs, tegundir, limit = 1000) {
   if (error || !data) { console.error('Auglýsingar:', error); return []; }
   const now = Date.now();
   const ls = data.map(r => {
-    const sqm = Number(r.staerd) || 0, price = Number(r.verd) || 0, max = Number(r.haest_verd) || 0;
+    // Sumarhús yfir 2.000 m²: landið er talið með í auglýsingunni, svo stærð hússins er óþekkt
+    const sqm = r.tegund === 'sumarhus' && Number(r.staerd) > 2000 ? 0 : Number(r.staerd) || 0;
+    const price = Number(r.verd) || 0, max = Number(r.haest_verd) || 0;
     const first = r.fyrst_birt ? new Date(r.fyrst_birt) : null;
     return {
       heimilisfang: r.heimilisfang || '?',
@@ -885,7 +892,7 @@ function ksSamanburdur() {
     const lina = (r, S) => {
       const c = S?.col, nafn = S ? S.nafn : 'Öll sumarhús', undir = S ? kPnrTxt(S) : 'á landinu';
       return `<tr${S ? ` data-ssv="${r.sv}" class="${r.sv === KS.sv ? 'k-valid' : ''}"` : ' class="ks-sam-land"'}>
-        <th scope="row" class="c-sv">${S ? `<i style="background:${c.c}"></i><a href="/${VIEW_HASH[r.sv]}">${nafn}</a>` : `<i></i>${nafn}`}<span class="k-sub">${undir}</span></th>
+        <th scope="row" class="c-sv">${S ? `<i style="background:${c.c}"></i><a href="/${VIEW_HASH[r.sv]}">${nafn}</a>` : `<i></i>${nafn}`} <span class="k-sub">${undir}</span></th>
         <td class="c-v r" data-l="Þ.kr/m²"${c ? ` style="color:${c.tx}"` : ''}>${r.fm_12 ? fmtInt(r.fm_12) : '—'}</td>
         <td class="r" data-l="1 ár">${kBrPct(kBr(r.fm_12, r.fm_fyrra))}</td>
         <td class="r" data-l="5 ár">${kBrPct(kBr(r.fm_12, r.fm_5ar))}<span class="k-sub">${raun(r) != null ? `raun ${kBrPct(raun(r))}` : ''}</span></td>
@@ -1041,7 +1048,7 @@ async function matchSalesToListings(sales) {
 // ---- Forsíða (kortastefna) ----
 const K_COL = { hofud: SVAEDI.hofud.col, akureyri: SVAEDI.akureyri.col, reykjanesbaer: SVAEDI.reykjanesbaer.col, selfoss: SVAEDI.selfoss.col, akranes: SVAEDI.akranes.col,
   sumar: SUMAR.sumar.col, grimsnes: SUMAR.grimsnes.col, blaskogar: SUMAR.blaskogar.col,
-  kjos: SUMAR.kjos.col, hvalfj: SUMAR.hvalfj.col, eyjafj: SUMAR.eyjafj.col, rang: SUMAR.rang.col };
+  kjos: SUMAR.kjos.col, hvalfj: SUMAR.hvalfj.col, eyjafj: SUMAR.eyjafj.col, rang: SUMAR.rang.col, hreppar: SUMAR.hreppar.col };
 // Önnur þéttbýlissvæði á forsíðu (á eftir höfuðborgarsvæðinu)
 const K_AUKA = [{ sv: 'akureyri' }, { sv: 'reykjanesbaer' }, { sv: 'selfoss' }, { sv: 'akranes' }];
 const kAvg = (by, y) => by?.[y]?.nFm ? by[y].sumFm / by[y].nFm : null;
@@ -1077,7 +1084,7 @@ const kLastYearN = rows => kLastYear(Object.fromEntries(rows.map(r => [r.ar, { n
 // Fyrsta svæðið í hverri tegund er fyllta „fjallið“ með hæðarlínum; hin eru línur ofan á.
 const K_FAM = {
   ibudir:   { svs: ['hofud', ...K_AUKA.map(a => a.sv)], teg: 'íbúðir' },
-  sumarhus: { svs: ['grimsnes', 'sumar', 'blaskogar'], teg: 'sumarhús' }   // minni svæðin (Kjós, Hvalfjarðarsveit, Eyjafjörður, Rangárvallasýsla) aðeins í sumarhúsaflipanum – of sveiflukennd fyrir fjallið
+  sumarhus: { svs: ['grimsnes', 'sumar', 'blaskogar'], teg: 'sumarhús' }   // minni svæðin (Kjós, Hvalfjarðarsveit, Eyjafjörður, Rangárvallasýsla, Hreppar og Flói) aðeins í sumarhúsaflipanum – of sveiflukennd fyrir fjallið
 };
 const kNafn = sv => SVAEDI[sv]?.nafn || SUMAR[sv].nafn;
 const kUndir = sv => SUMAR[sv] ? `Sumarhús, ${kPnrTxt(SUMAR[sv])}` : sv === 'hofud' ? 'Íbúðarhúsnæði, allt svæðið' : `Íbúðarhúsnæði, ${SVAEDI[sv].allt.join(', ')}`;
@@ -2089,7 +2096,7 @@ document.addEventListener('click', e => {
 });
 
 // ---- Tab switching ----
-const VIEW_HASH = { yfirlit: 'yfirlit', hofud: 'hofud', akureyri: 'akureyri', reykjanesbaer: 'reykjanesbaer', selfoss: 'selfoss', akranes: 'akranes', sumar: 'skorradalur', grimsnes: 'grimsnes', blaskogar: 'blaskogabyggd', kjos: 'kjos', hvalfj: 'hvalfjardarsveit', eyjafj: 'eyjafjordur', rang: 'rangarvallasysla', hiti: 'markadshiti', verdmat: 'verdmat', gata: 'gata' };
+const VIEW_HASH = { yfirlit: 'yfirlit', hofud: 'hofud', akureyri: 'akureyri', reykjanesbaer: 'reykjanesbaer', selfoss: 'selfoss', akranes: 'akranes', sumar: 'skorradalur', grimsnes: 'grimsnes', blaskogar: 'blaskogabyggd', kjos: 'kjos', hvalfj: 'hvalfjardarsveit', eyjafj: 'eyjafjordur', rang: 'rangarvallasysla', hreppar: 'hreppar', hiti: 'markadshiti', verdmat: 'verdmat', gata: 'gata' };
 // Titill vafraflipa og leitarvéla eftir flipa (+ „ – Fasteignavaktin“, alls undir ~60 stöfum); forsíðan heldur aðaltitlinum.
 // Orðað eins og fólk leitar („fasteignaverð á Akureyri“, „sumarhús í Grímsnesi“). Götu- og eignasíður setja eigin titil.
 const VIEW_TITLE = { hofud: 'Fasteignaverð á höfuðborgarsvæðinu', akureyri: 'Fasteignaverð á Akureyri', reykjanesbaer: 'Fasteignaverð í Reykjanesbæ',
@@ -2097,6 +2104,7 @@ const VIEW_TITLE = { hofud: 'Fasteignaverð á höfuðborgarsvæðinu', akureyri
   grimsnes: 'Sumarhús í Grímsnesi: verð og sölur', blaskogar: 'Sumarhús í Bláskógabyggð: verð og sölur',
   kjos: 'Sumarhús í Kjós: verð og sölur', hvalfj: 'Sumarhús í Hvalfjarðarsveit: verð og sölur',
   eyjafj: 'Sumarhús í Eyjafirði: verð og sölur', rang: 'Sumarhús í Rangárvallasýslu: verð og sölur',
+  hreppar: 'Sumarhús í Hreppum og Flóa: verð og sölur',
   hiti: 'Markaðshiti: hversu hratt seljast eignir', verdmat: 'Verðmat fasteignar', gata: 'Verð í götunni' };
 // Lýsing hvers flipa fyrir leitarvélar og deilingu (annars almenna lýsingin í index.html). Engar heimildir nefndar.
 const kIbudLys = stadur => `Fermetraverð íbúða ${stadur} eftir árum, nýjustu þinglýstu sölur, verð eftir stærð og aldri, nýbyggingar og íbúðir á sölu núna.`;
@@ -2106,12 +2114,12 @@ const VIEW_LYSING = {
   akureyri: kIbudLys('á Akureyri'), reykjanesbaer: kIbudLys('í Reykjanesbæ'), selfoss: kIbudLys('á Selfossi'), akranes: kIbudLys('á Akranesi'),
   sumar: kSumarLys('í Skorradal og nágrenni'), grimsnes: kSumarLys('í Grímsnesi'), blaskogar: kSumarLys('í Bláskógabyggð'),
   kjos: kSumarLys('í Kjós'), hvalfj: kSumarLys('í Hvalfjarðarsveit'),
-  eyjafj: kSumarLys('í Eyjafirði og Þingeyjarsveit'), rang: kSumarLys('í Rangárvallasýslu'),
+  eyjafj: kSumarLys('í Eyjafirði og Þingeyjarsveit'), rang: kSumarLys('í Rangárvallasýslu'), hreppar: kSumarLys('í Hreppum og Flóa'),
   hiti: 'Hversu hratt seljast íbúðir og sumarhús? Söluhraði, söluverð á móti ásettu verði og fjöldi eigna á sölu eftir svæðum og mánuðum.',
   verdmat: 'Hvað er eignin mín virði? Áætlað söluverð út frá fasteignamati og nýlegum sölum í hverfinu, saga eignarinnar og sambærilegar sölur.'
 };
 // Önnur þéttbýlissvæði nota sama skjáhluta og höfuðborgarsvæðið (view-hofud), sumarhúsasvæðin skjáhluta Skorradals (view-sumar)
-const VIEW_DOM = { akureyri: 'hofud', reykjanesbaer: 'hofud', selfoss: 'hofud', akranes: 'hofud', grimsnes: 'sumar', blaskogar: 'sumar', kjos: 'sumar', hvalfj: 'sumar', eyjafj: 'sumar', rang: 'sumar' };
+const VIEW_DOM = { akureyri: 'hofud', reykjanesbaer: 'hofud', selfoss: 'hofud', akranes: 'hofud', grimsnes: 'sumar', blaskogar: 'sumar', kjos: 'sumar', hvalfj: 'sumar', eyjafj: 'sumar', rang: 'sumar', hreppar: 'sumar' };
 
 // Fellilisti svæðis: valkostir höfuðborgarsvæðis teknir úr index.html, annarra svæða úr SVAEDI
 SVAEDI.hofud.valkostir = document.getElementById('hofud-postnr').innerHTML;
@@ -2205,7 +2213,7 @@ kFraHash();
 
 // Lýsing og aðalslóð síðunnar (fyrir leitarvélar og deilingu); null = almenna lýsingin
 // Verður að vera eins og í index.html. Ekki lesin þaðan: nginx setur lýsingu eignar/götu í HTML-ið (verkfaeri/titlar.py)
-const K_LYSING = 'Fermetraverð, nýjustu sölur, markaðshiti og verðmat íbúða á höfuðborgarsvæðinu, Akureyri, Reykjanesbæ, Selfossi og Akranesi, og sumarhúsa í Skorradal, Grímsnesi, Bláskógabyggð, Kjós, Hvalfjarðarsveit, Eyjafirði og Rangárvallasýslu.';
+const K_LYSING = 'Fermetraverð, nýjustu sölur, markaðshiti og verðmat íbúða á höfuðborgarsvæðinu, Akureyri, Reykjanesbæ, Selfossi og Akranesi, og sumarhúsa í Skorradal, Grímsnesi, Bláskógabyggð, Kjós, Hvalfjarðarsveit, Eyjafirði, Rangárvallasýslu, Hreppum og Flóa.';
 function kSetLysing(txt) {
   document.querySelector('meta[name="description"]').content = txt || K_LYSING;
   document.querySelector('meta[property="og:description"]').content = txt || K_LYSING;
